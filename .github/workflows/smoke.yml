@@ -1,0 +1,29 @@
+name: Smoke (relizdagi exe ishga tushadimi)
+on: workflow_dispatch
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Yuklab olish va ochish
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://github.com/arziqulovs96/shoxrux-aka-restorani/releases/latest/download/Dostlik-Kassa.exe -OutFile k.exe
+          7z x k.exe -oinst -y | Out-Null
+          $a = Get-ChildItem inst -Recurse -Filter "app-64.7z" | Select-Object -First 1
+          7z x $a.FullName -oapp -y | Out-Null
+          Get-ChildItem app -Filter *.exe | Select-Object Name
+      - name: Ishga tushirish (eski JSON ma'lumot bilan)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory d | Out-Null
+          '{"version":1,"orders":[],"counter":41}' | Set-Content d/kassa-data.json
+          $env:KASSA_DATA_DIR = "$PWD\d"
+          $exe = Get-ChildItem app -Filter *.exe | Where-Object { $_.Name -notlike "Uninstall*" } | Select-Object -First 1
+          $p = Start-Process $exe.FullName -PassThru
+          Start-Sleep 25
+          Get-ChildItem d | Select-Object Name, Length
+          if ($p.HasExited) { Write-Error "Dastur yopilib qoldi: $($p.ExitCode)"; exit 1 }
+          Stop-Process $p -Force
+          if (!(Test-Path d/kassa.db)) { Write-Error "kassa.db yaratilmadi"; exit 1 }
+          if (!(Test-Path d/kassa-data.json.kochirildi)) { Write-Error "JSON ko'chirilmadi"; exit 1 }
+          "OK: SQLite ishladi, JSON ko'chirildi"
