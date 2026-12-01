@@ -1,0 +1,13 @@
+{
+  "appId": "uz.dostlik.egasi",
+  "appName": "Do‘stlik",
+  "webDir": "www",
+  "appendUserAgent": "DostlikEgasiAPK/1.0.0",
+  "backgroundColor": "#0f3b2e",
+  "server": {
+    "url": "https://dostlik-res.netlify.app/egasi/",
+    "errorPath": "error.html",
+    "allowNavigation": ["dostlik-res.netlify.app"]
+  },
+  "android": { "allowMixedContent": false }
+}

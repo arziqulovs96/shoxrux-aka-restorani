@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { call } from "../api";
+import { call, onCloud, type CloudStatus } from "../api";
 import type { Ctx } from "../App";
 import emblem from "../assets/emblem.svg";
 import credits from "../../public/menu/manbalar.json";
 import { DEFAULT_RECEIPT, menu, num, uid } from "../shared/logic";
-import { kitchenHtml, receiptHtml, sampleOrder } from "../shared/receipt";
+import { kitchenHtml, qrSvg, receiptHtml, sampleOrder } from "../shared/receipt";
 import type { Hall, PrinterInfo, Product, ReceiptCfg, ReceiptField, Role, Settings as S, UpdateState } from "../shared/types";
 import { Icon, Modal, ROLE, hhmm, useToast } from "../ui";
 
@@ -15,6 +15,7 @@ const TABS = [
   { id: "products", label: "Mahsulotlar", icon: "list" },
   { id: "receipt", label: "Chek", icon: "receipt" },
   { id: "printers", label: "Printerlar", icon: "printer" },
+  { id: "owner", label: "Egasi ilovasi", icon: "phone" },
   { id: "update", label: "Yangilanish", icon: "download" },
   { id: "diag", label: "Tizim holati", icon: "chart" },
 ] as const;
@@ -37,6 +38,7 @@ export function Settings({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; o
         {tab === "products" && <Products ctx={ctx} />}
         {tab === "receipt" && <ReceiptEditor ctx={ctx} />}
         {tab === "printers" && <Printers ctx={ctx} />}
+        {tab === "owner" && <OwnerTab />}
         {tab === "update" && <UpdateTab ctx={ctx} upd={upd} onUpdate={onUpdate} />}
         {tab === "diag" && <Diag />}
       </div>
@@ -559,6 +561,63 @@ function ReceiptEditor({ ctx }: { ctx: Ctx }) {
         </div>
         <div className={`paper w${t.paperWidth}`}><iframe title="chek" srcDoc={html} onLoad={(e) => { const f = e.currentTarget; f.style.height = "0px"; const h = f.contentDocument?.body.scrollHeight; f.style.height = (h ? h + 4 : 300) + "px"; }} /></div>
         {dirty && <p className="muted small c">O‘zgarishlar hali saqlanmagan</p>}
+      </div>
+    </div>
+  );
+}
+
+const OWNER_URL = "https://dostlik-res.netlify.app/egasi/";
+const APK_URL = "https://github.com/arziqulovs96/shoxrux-aka-restorani/releases/download/ilova/Dostlik-Egasi.apk";
+
+/** Egasi ilovasi bilan bog‘lash: savdo saytga yuboriladi, ilovadagi menyu o‘zgarishlari kassaga keladi */
+function OwnerTab() {
+  const toast = useToast();
+  const [st, setSt] = useState<CloudStatus | null>(null);
+  const [f, setF] = useState({ email: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    call<CloudStatus>("cloud:status").then(setSt).catch(() => {});
+    return onCloud(setSt);
+  }, []);
+  const login = () => {
+    setBusy(true);
+    call<CloudStatus>("cloud:login", f.email, f.password)
+      .then((s) => { setSt(s); setF({ email: "", password: "" }); toast("Ulandi — savdo ilovaga yuborilmoqda"); })
+      .catch((e) => toast(e.message, "err"))
+      .finally(() => setBusy(false));
+  };
+  if (!st) return <div className="card">Yuklanmoqda…</div>;
+  return (
+    <div className="card form">
+      <h2>Egasi ilovasi</h2>
+      <p className="muted">Kassadagi savdo, hisobotlar va menyu egasining telefonida ko‘rinadi. Ilovada menyuni o‘zgartirsangiz (narx, vaqtincha o‘chirish, yangi taom) — kassaga o‘zi keladi.</p>
+      {!st.connected ? (
+        <>
+          <h3>Ulash</h3>
+          <p className="muted small">Saytning admin paneliga kiradigan email va parolni kiriting. Parol kassada saqlanmaydi.</p>
+          <div className="grid2">
+            <label><span className="lbl">Email</span><input className="input" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} autoComplete="off" /></label>
+            <label><span className="lbl">Parol</span><input className="input" type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} onKeyDown={(e) => e.key === "Enter" && login()} /></label>
+          </div>
+          <div className="form-foot"><button className="btn primary" disabled={busy} onClick={login}>{busy ? "Ulanmoqda…" : "Ulash"}</button></div>
+        </>
+      ) : (
+        <>
+          <div className="rrow"><span>Holat</span><b className={st.error ? "red" : "green"}>{st.error ? st.error : st.syncing ? "Yuborilmoqda…" : "Ulangan"}</b></div>
+          <div className="rrow"><span>Akkaunt</span><b>{st.email}</b></div>
+          <div className="rrow"><span>Oxirgi yuborish</span><b>{st.lastSync ? hhmm(st.lastSync) : "—"}</b></div>
+          {st.applied > 0 && <div className="rrow"><span>Ilovadan kelgan o‘zgarishlar</span><b>{st.applied} ta qo‘llandi</b></div>}
+          <p className="muted small">Har 2 daqiqada va har to‘lovdan keyin o‘zi yuboradi. Internet bo‘lmasa — kassa odatdagidek ishlayveradi, internet kelganda yuboradi.</p>
+          <div className="form-foot">
+            <button className="btn" onClick={() => call("cloud:logout").then(() => toast("Uzildi"))}>Uzish</button>
+            <button className="btn primary" disabled={st.syncing} onClick={() => call("cloud:sync").catch((e) => toast(e.message, "err"))}>Hozir yuborish</button>
+          </div>
+        </>
+      )}
+      <h3>Telefonga o‘rnatish</h3>
+      <div className="owner-qr">
+        <div><div dangerouslySetInnerHTML={{ __html: qrSvg(APK_URL, 34) }} /><b>Android</b><span className="muted small">Skanerlang → APK’ni o‘rnating</span></div>
+        <div><div dangerouslySetInnerHTML={{ __html: qrSvg(OWNER_URL, 34) }} /><b>iPhone</b><span className="muted small">Safari’da oching → «Ulashish» → «Bosh ekranga qo‘shish»</span></div>
       </div>
     </div>
   );

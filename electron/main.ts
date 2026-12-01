@@ -7,6 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as L from "../src/shared/logic";
+import * as cloud from "./cloud";
 import { kitchenHtml, receiptHtml, reportHtml, sampleOrder, testHtml } from "../src/shared/receipt";
 import type { Data, PublicState, Settings, Staff } from "../src/shared/types";
 import { listPrinters, printHtml } from "./printer";
@@ -185,6 +186,7 @@ function registerIpc() {
     const d = store.get();
     const printed = !!(d.settings.printOnPay && d.settings.receiptPrinter);
     if (printed) backgroundPrint(receiptHtml(d, r.order, [r.check], true, r.change), d.settings.receiptPrinter, "Chek");
+    cloud.soon();
     return { change: r.change, closed: r.order.status === "paid", printed, printError: "" };
   });
 
@@ -365,6 +367,11 @@ function registerIpc() {
   });
 
   handle("menu:sync", () => syncMenu());
+  // ── Egasi ilovasi (bulut) ──
+  handle("cloud:status", () => cloud.getStatus());
+  handle("cloud:login", async (email: string, password: string) => { need(["admin"]); await cloud.login(email, password); return cloud.getStatus(); });
+  handle("cloud:logout", () => { need(["admin"]); cloud.logout(); });
+  handle("cloud:sync", async () => { need(); await cloud.syncNow(); return cloud.getStatus(); });
   // Kirish ekrani foni — kirmasdan ham o‘zgartirish mumkin (Zim-Zim'dagidek)
   handle("bg:set", (v: string) => mutate((d) => { d.settings.startBackground = String(v).slice(0, 300); }));
   handle("bg:pick", async () => {
@@ -439,6 +446,10 @@ app.whenReady().then(() => {
     return net.fetch(pathToFileURL(path.join(imagesDir(), name)).toString());
   });
   store.load();
+  cloud.init(
+    { get: store.get, mutate, ordersBetween: store.ordersBetween, imagesDir, apiUrl: () => store.get().settings.apiUrl },
+    (st) => win?.webContents.send("cloud", st),
+  );
   registerIpc();
   createWindow();
   initUpdater(win!);

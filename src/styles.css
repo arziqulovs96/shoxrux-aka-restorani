@@ -533,3 +533,6 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; }
 .logo-row img { max-height: 70px; max-width: 180px; border: 1px solid #e5e7eb; border-radius: 6px; }
 .seg-row { display: flex; align-items: center; gap: 12px; }
 .c { text-align: center; }
+.owner-qr { display: flex; gap: 28px; flex-wrap: wrap; }
+.owner-qr > div { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; max-width: 200px; }
+.owner-qr svg { background: #fff; }

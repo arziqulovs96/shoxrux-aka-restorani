@@ -1,0 +1,16 @@
+{
+  "name": "Do‘stlik — egasi",
+  "short_name": "Do‘stlik",
+  "description": "Do‘stlik oshxonasi: savdo, hisobotlar va menyu",
+  "start_url": "/egasi/",
+  "scope": "/egasi/",
+  "display": "standalone",
+  "background_color": "#edf1f6",
+  "theme_color": "#0f3b2e",
+  "lang": "uz",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

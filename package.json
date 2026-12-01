@@ -14,7 +14,10 @@
     "build": "tsc --noEmit -p . && npm run build:renderer && npm run build:electron",
     "test": "vitest run",
     "dist": "npm run build && electron-builder --win nsis --publish never",
-    "release": "npm run build && electron-builder --win nsis --publish always"
+    "release": "npm run build && electron-builder --win nsis --publish always",
+    "build:owner": "vite build -c owner/vite.config.ts",
+    "dev:owner": "vite -c owner/vite.config.ts",
+    "dev:server": "tsx server/dev.ts"
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",
