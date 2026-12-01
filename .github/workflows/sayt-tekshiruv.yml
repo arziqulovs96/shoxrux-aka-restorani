@@ -1,0 +1,14 @@
+name: Sayt tekshiruvi (egasi ilovasi)
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          S=https://dostlik-res.netlify.app
+          for u in /egasi/ /egasi /egasi/manifest.webmanifest /egasi/apk.json /egasi/menu/manti.jpg /api/health; do echo "$(curl -s -o /dev/null -w '%{http_code} %{content_type}' $S$u)  $u"; done
+          echo "app-config: $(curl -s $S/api/public/app-config | sed -E 's/(AIza.{4}).*"/\1…"/')"
+          echo "kassa/sync (kirishsiz): $(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'content-type: application/json' -d '{}' $S/api/kassa/sync)"
+          echo "owner/live (kirishsiz): $(curl -s -o /dev/null -w '%{http_code}' $S/api/owner/live)"
+          curl -s $S/egasi/ | head -c 400; echo
+          JS=$(curl -s $S/egasi/ | grep -o '/egasi/assets/index-[^"]*\.js' | head -1); echo "js: $JS $(curl -s -o /dev/null -w '%{http_code}' $S$JS)"
