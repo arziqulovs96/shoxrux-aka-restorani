@@ -3,8 +3,9 @@ import { call } from "../api";
 import type { Ctx } from "../App";
 import emblem from "../assets/emblem.svg";
 import credits from "../../public/menu/manbalar.json";
-import { menu, num, uid } from "../shared/logic";
-import type { Hall, PrinterInfo, Product, Role, Settings as S, UpdateState } from "../shared/types";
+import { DEFAULT_RECEIPT, menu, num, uid } from "../shared/logic";
+import { kitchenHtml, receiptHtml, sampleOrder } from "../shared/receipt";
+import type { Hall, PrinterInfo, Product, ReceiptCfg, ReceiptField, Role, Settings as S, UpdateState } from "../shared/types";
 import { Icon, Modal, ROLE, hhmm, useToast } from "../ui";
 
 const TABS = [
@@ -12,6 +13,7 @@ const TABS = [
   { id: "halls", label: "Zallar va stollar", icon: "table" },
   { id: "staff", label: "Xodimlar", icon: "user" },
   { id: "products", label: "Mahsulotlar", icon: "list" },
+  { id: "receipt", label: "Chek", icon: "receipt" },
   { id: "printers", label: "Printerlar", icon: "printer" },
   { id: "update", label: "Yangilanish", icon: "download" },
   { id: "diag", label: "Tizim holati", icon: "chart" },
@@ -33,6 +35,7 @@ export function Settings({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; o
         {tab === "halls" && <Halls ctx={ctx} />}
         {tab === "staff" && <StaffTab ctx={ctx} />}
         {tab === "products" && <Products ctx={ctx} />}
+        {tab === "receipt" && <ReceiptEditor ctx={ctx} />}
         {tab === "printers" && <Printers ctx={ctx} />}
         {tab === "update" && <UpdateTab ctx={ctx} upd={upd} onUpdate={onUpdate} />}
         {tab === "diag" && <Diag />}
@@ -49,22 +52,17 @@ function useSave() {
 function General({ ctx }: { ctx: Ctx }) {
   const st = ctx.s.settings;
   const save = useSave();
-  const [f, setF] = useState({ restaurantName: st.restaurantName, address: st.address, phone: st.phone, receiptFooter: st.receiptFooter, receiptNote: st.receiptNote, serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync });
+  const [f, setF] = useState({ serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync });
   return (
     <div className="card form">
       <h2>Umumiy sozlamalar</h2>
       <div className="grid2">
-        <label><span className="lbl">Restoran nomi (chekda)</span><input className="input" value={f.restaurantName} onChange={(e) => setF({ ...f, restaurantName: e.target.value })} /></label>
-        <label><span className="lbl">Telefon (chekda)</span><input className="input" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} /></label>
-        <label className="full"><span className="lbl">Manzil (chekda)</span><input className="input" value={f.address} onChange={(e) => setF({ ...f, address: e.target.value })} /></label>
-        <label className="full"><span className="lbl">Chek ostidagi katta yozuv</span><input className="input" value={f.receiptFooter} onChange={(e) => setF({ ...f, receiptFooter: e.target.value })} placeholder="XARIDINGIZ UCHUN RAXMAT!" /></label>
-        <label className="full"><span className="lbl">Chekdagi qo‘shimcha yozuv (telefonlar va h.k.)</span><input className="input" value={f.receiptNote} onChange={(e) => setF({ ...f, receiptNote: e.target.value })} placeholder="Bizda xizmat haqi yo‘q +998 __ ___ __ __" /></label>
         <label><span className="lbl">Xizmat haqi, %</span><input className="input" type="number" min={0} max={50} value={f.serviceRate} onChange={(e) => setF({ ...f, serviceRate: Number(e.target.value) })} /></label>
         <label className="check-row"><input type="checkbox" checked={f.serviceOnTakeaway} onChange={(e) => setF({ ...f, serviceOnTakeaway: e.target.checked })} /> Olib ketish va yetkazishda ham xizmat haqi olinsin</label>
         <label className="check-row full"><input type="checkbox" checked={f.siteSync} onChange={(e) => setF({ ...f, siteSync: e.target.checked })} /> Menyuni saytdan ham olish (odatda o‘chiq — menyu faqat kassada)</label>
         <label className="full"><span className="lbl">Sayt manzili</span><input className="input" value={f.apiUrl} onChange={(e) => setF({ ...f, apiUrl: e.target.value })} /></label>
       </div>
-      <p className="muted small">Taom va narxlar Sozlamalar → Mahsulotlar bo‘limida.</p>
+      <p className="muted small">Taom va narxlar — Mahsulotlar bo‘limida, chekdagi yozuvlar — Chek bo‘limida.</p>
       <div className="form-foot"><button className="btn primary" onClick={() => save(f)}>Saqlash</button></div>
     </div>
   );
@@ -435,6 +433,133 @@ function Diag() {
       <div className="rrow"><span>Jami buyurtmalar</span><b>{d.orders} (ochiq: {d.open})</b></div>
       <div className="rrow"><span>Ekranda (oxirgi 24 soat)</span><b>{d.inMemory}</b></div>
       <div className="rrow"><span>Baza hajmi</span><b>{(d.dbBytes / 1048576).toFixed(1)} MB</b></div>
+    </div>
+  );
+}
+
+const FIELD_GROUPS: { title: string; items: [ReceiptField, string][] }[] = [
+  { title: "Yuqori qism", items: [["name", "Restoran nomi"], ["address", "Manzil"], ["phone", "Telefon"]] },
+  { title: "Buyurtma ma'lumotlari", items: [["orderNo", "Buyurtma raqami"], ["opened", "Ochilgan vaqt"], ["closed", "Yopilgan vaqt"], ["type", "Buyurtma turi"], ["table", "Zal va stol"], ["waiter", "Ofitsiant"], ["cashier", "Kassir"], ["customer", "Mijoz (ism, telefon, manzil)"], ["orderNote", "Buyurtma izohi"]] },
+  { title: "Taomlar", items: [["colHeader", "Ustun sarlavhalari"], ["unitPrice", "Bitta narxi ustuni"], ["lineNotes", "Taom izohlari"]] },
+  { title: "Pastki qism", items: [["subtotal", "Mahsulotlar summasi"], ["payments", "To‘lov turlari"], ["change", "Qaytim"], ["unpaidMark", "«To‘lanmagan hisob» yozuvi"], ["footer", "Katta yozuv"], ["note", "Qo‘shimcha yozuv"]] },
+];
+
+/** Rasmni chek uchun kichraytirib oq-qora qiladi */
+function toReceiptLogo(file: File): Promise<string> {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = 384, h = Math.round((img.height / img.width) * w);
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const g = c.getContext("2d")!;
+      g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+      g.drawImage(img, 0, 0, w, h);
+      const px = g.getImageData(0, 0, w, h);
+      for (let i = 0; i < px.data.length; i += 4) {
+        const v = px.data[i] * 0.3 + px.data[i + 1] * 0.59 + px.data[i + 2] * 0.11;
+        px.data[i] = px.data[i + 1] = px.data[i + 2] = v;
+      }
+      g.putImageData(px, 0, 0);
+      URL.revokeObjectURL(img.src);
+      res(c.toDataURL("image/png"));
+    };
+    img.onerror = () => rej(new Error("Rasm ochilmadi"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+/** Chek muharriri: har bir qatorni yoqish/o‘chirish, shriftlar, logotip, QR — o‘ngda jonli ko‘rinish */
+function ReceiptEditor({ ctx }: { ctx: Ctx }) {
+  const st = ctx.s.settings;
+  const save = useSave();
+  const toast = useToast();
+  const [t, setT] = useState({ restaurantName: st.restaurantName, address: st.address, phone: st.phone, receiptFooter: st.receiptFooter, receiptNote: st.receiptNote, paperWidth: st.paperWidth });
+  const [r, setR] = useState<ReceiptCfg>(st.receipt);
+  const [view, setView] = useState<"receipt" | "precheck" | "kitchen">("receipt");
+  const set = (p: Partial<ReceiptCfg>) => setR({ ...r, ...p });
+  const sample = useMemo(() => sampleOrder(), []);
+  const html = useMemo(() => {
+    const d = { settings: { ...st, ...t, receipt: r } };
+    return view === "kitchen" ? kitchenHtml(d, sample, sample.checks[0].lines, "SHASHLIKXONA") : receiptHtml(d, sample, sample.checks, view === "receipt", 0);
+  }, [st, t, r, view, sample]);
+  const dirty = JSON.stringify(r) !== JSON.stringify(st.receipt) || (Object.keys(t) as (keyof typeof t)[]).some((k) => t[k] !== st[k]);
+  const Size = ({ label, k, min, max }: { label: string; k: "titleSize" | "bodySize" | "totalSize" | "footerSize" | "kitchenSize" | "qrSize" | "logoWidth"; min: number; max: number }) => (
+    <div className="size-row">
+      <span>{label}</span>
+      <button className="btn sm" onClick={() => set({ [k]: Math.max(min, r[k] - 1) })}>−</button>
+      <b>{r[k]}</b>
+      <button className="btn sm" onClick={() => set({ [k]: Math.min(max, r[k] + 1) })}>+</button>
+    </div>
+  );
+  return (
+    <div className="receipt-editor">
+      <div className="card form re-left">
+        <h2>Chek ko‘rinishi</h2>
+        <h3>Yozuvlar</h3>
+        <div className="grid2">
+          <label><span className="lbl">Restoran nomi</span><input className="input" value={t.restaurantName} onChange={(e) => setT({ ...t, restaurantName: e.target.value })} /></label>
+          <label><span className="lbl">Telefon</span><input className="input" value={t.phone} onChange={(e) => setT({ ...t, phone: e.target.value })} /></label>
+          <label className="full"><span className="lbl">Manzil</span><input className="input" value={t.address} onChange={(e) => setT({ ...t, address: e.target.value })} /></label>
+          <label className="full"><span className="lbl">Katta yozuv (pastda)</span><input className="input" value={t.receiptFooter} onChange={(e) => setT({ ...t, receiptFooter: e.target.value })} placeholder="XARIDINGIZ UCHUN RAXMAT!" /></label>
+          <label className="full"><span className="lbl">Qo‘shimcha yozuv</span><input className="input" value={t.receiptNote} onChange={(e) => setT({ ...t, receiptNote: e.target.value })} placeholder="Bizda xizmat haqi yo‘q · +998 __ ___ __ __" /></label>
+          <div className="full seg-row"><span className="lbl">Qog‘oz kengligi</span>
+            <div className="seg">{([80, 58] as const).map((w) => <button key={w} className={t.paperWidth === w ? "on" : ""} onClick={() => setT({ ...t, paperWidth: w })}>{w} mm</button>)}</div>
+          </div>
+        </div>
+        {FIELD_GROUPS.map((g) => (
+          <div key={g.title}>
+            <h3>{g.title}</h3>
+            <div className="toggles">
+              {g.items.map(([k, label]) => (
+                <label key={k} className={`tgl ${r.fields[k] ? "on" : ""}`}>
+                  <input type="checkbox" checked={r.fields[k]} onChange={(e) => set({ fields: { ...r.fields, [k]: e.target.checked } })} /> {label}
+                </label>
+              ))}
+            </div>
+          </div>
+        ))}
+        <h3>Shrift o‘lchamlari</h3>
+        <Size label="Restoran nomi" k="titleSize" min={12} max={34} />
+        <Size label="Asosiy matn" k="bodySize" min={9} max={18} />
+        <Size label="Jami summa" k="totalSize" min={12} max={34} />
+        <Size label="Katta yozuv" k="footerSize" min={10} max={30} />
+        <Size label="Oshxona/shashlik cheki" k="kitchenSize" min={12} max={30} />
+        <div className="toggles">
+          <label className={`tgl ${r.kitchenWaiter ? "on" : ""}`}><input type="checkbox" checked={r.kitchenWaiter} onChange={(e) => set({ kitchenWaiter: e.target.checked })} /> Oshxona chekida ofitsiant</label>
+          <label className={`tgl ${r.kitchenTime ? "on" : ""}`}><input type="checkbox" checked={r.kitchenTime} onChange={(e) => set({ kitchenTime: e.target.checked })} /> Oshxona chekida vaqt</label>
+        </div>
+        <h3>Logotip</h3>
+        <div className="logo-row">
+          {r.logo ? <img src={r.logo} alt="" /> : <span className="muted small">Logotip yo‘q</span>}
+          <label className="btn sm">Rasm tanlash<input type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) toReceiptLogo(f).then((logo) => set({ logo })).catch((x) => toast(x.message, "err")); e.target.value = ""; }} /></label>
+          {r.logo && <button className="btn sm" onClick={() => set({ logo: "" })}>Olib tashlash</button>}
+        </div>
+        {r.logo && <Size label="Logotip kengligi, %" k="logoWidth" min={20} max={100} />}
+        <h3>QR kod</h3>
+        <label className={`tgl ${r.qr ? "on" : ""}`}><input type="checkbox" checked={r.qr} onChange={(e) => set({ qr: e.target.checked })} /> Chek oxirida QR kod chiqsin</label>
+        {r.qr && (
+          <div className="grid2">
+            <label className="full"><span className="lbl">QR ichidagi havola yoki matn</span><input className="input" value={r.qrUrl} onChange={(e) => set({ qrUrl: e.target.value })} placeholder="https://t.me/cafe_dostlik_bot" /></label>
+            <label className="full"><span className="lbl">QR ostidagi yozuv</span><input className="input" value={r.qrText} onChange={(e) => set({ qrText: e.target.value })} placeholder="Telegram botimiz" /></label>
+            <div className="full"><Size label="QR o‘lchami, mm" k="qrSize" min={15} max={50} /></div>
+          </div>
+        )}
+        <div className="form-foot">
+          <button className="btn" onClick={() => setR({ ...DEFAULT_RECEIPT, logo: r.logo, qrUrl: r.qrUrl, qrText: r.qrText })}>Standartga qaytarish</button>
+          <button className="btn" onClick={() => call("print:sample", view).then(() => toast("Namuna chek printerga yuborildi")).catch((e) => toast(e.message, "err"))} disabled={dirty} title={dirty ? "Avval saqlang" : ""}>Namunani chop etish</button>
+          <button className="btn primary" disabled={!dirty} onClick={() => save({ ...t, receipt: r })}>Saqlash</button>
+        </div>
+      </div>
+      <div className="re-right">
+        <div className="seg">
+          <button className={view === "receipt" ? "on" : ""} onClick={() => setView("receipt")}>To‘lov cheki</button>
+          <button className={view === "precheck" ? "on" : ""} onClick={() => setView("precheck")}>Hisob</button>
+          <button className={view === "kitchen" ? "on" : ""} onClick={() => setView("kitchen")}>Shashlikxona</button>
+        </div>
+        <div className={`paper w${t.paperWidth}`}><iframe title="chek" srcDoc={html} onLoad={(e) => { const f = e.currentTarget; f.style.height = "0px"; const h = f.contentDocument?.body.scrollHeight; f.style.height = (h ? h + 4 : 300) + "px"; }} /></div>
+        {dirty && <p className="muted small c">O‘zgarishlar hali saqlanmagan</p>}
+      </div>
     </div>
   );
 }

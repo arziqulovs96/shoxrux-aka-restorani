@@ -1,10 +1,22 @@
 // Kassa mantig‘i: sof funksiyalar (testlanadi). Main jarayon ma'lumotni shu orqali o‘zgartiradi.
 import { MENU_IMAGES, MENU_IMAGES_VERSION, MENU_SEED_VERSION, seedMenu } from "./menuSeed";
 import type {
-  CashEntry, Category, Check, Data, Line, Order, OrderType, Payment, Product, Settings, Staff,
+  CashEntry, Category, Check, Data, Line, Order, OrderType, Payment, Product, ReceiptCfg, Settings, Staff,
 } from "./types";
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export const DEFAULT_RECEIPT: ReceiptCfg = {
+  fields: {
+    name: true, address: true, phone: true, orderNo: true, opened: true, closed: true, type: true, table: true, waiter: true,
+    cashier: true, customer: true, orderNote: true, lineNotes: true, colHeader: true, unitPrice: true, subtotal: true,
+    payments: true, change: true, unpaidMark: true, footer: true, note: true,
+  },
+  titleSize: 21, bodySize: 12.5, totalSize: 21, footerSize: 17,
+  logo: "", logoWidth: 50,
+  qr: false, qrUrl: "", qrText: "Skanerlang", qrSize: 26,
+  kitchenSize: 18, kitchenWaiter: true, kitchenTime: true,
+};
 
 export const DEFAULT_SETTINGS: Settings = {
   restaurantName: "Do‘stlik oshxonasi",
@@ -24,6 +36,7 @@ export const DEFAULT_SETTINGS: Settings = {
   receiptNote: "",
   shashlikPrinter: "",
   siteSync: false,
+  receipt: DEFAULT_RECEIPT,
   halls: [
     { id: "zal", name: "ZAL", tables: 14 },
     { id: "zal2", name: "ZAL 2", tables: 11 },
@@ -60,7 +73,11 @@ export function normalize(raw: Partial<Data> | null | undefined): Data {
   return {
     ...d,
     ...raw,
-    settings: { ...d.settings, ...(raw.settings ?? {}) },
+    settings: {
+      ...d.settings,
+      ...(raw.settings ?? {}),
+      receipt: { ...d.settings.receipt, ...(raw.settings?.receipt ?? {}), fields: { ...d.settings.receipt.fields, ...(raw.settings?.receipt?.fields ?? {}) } },
+    },
     site: { ...d.site, ...(raw.site ?? {}) },
     local: { ...d.local, ...(raw.local ?? {}) },
     staff: raw.staff?.length ? raw.staff : d.staff,

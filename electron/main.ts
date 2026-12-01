@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import * as L from "../src/shared/logic";
-import { kitchenHtml, receiptHtml, reportHtml, testHtml } from "../src/shared/receipt";
+import { kitchenHtml, receiptHtml, reportHtml, sampleOrder, testHtml } from "../src/shared/receipt";
 import type { Data, PublicState, Settings, Staff } from "../src/shared/types";
 import { listPrinters, printHtml } from "./printer";
 import * as store from "./store";
@@ -215,6 +215,15 @@ function registerIpc() {
     const p = which === "kitchen" ? d.settings.kitchenPrinter : which === "shashlik" ? d.settings.shashlikPrinter : d.settings.receiptPrinter;
     if (!p) throw new L.KassaError("Avval printerni tanlang");
     await printHtml(testHtml(d), p, d.settings.paperWidth);
+  });
+  handle("print:sample", async (which: "receipt" | "precheck" | "kitchen") => {
+    need(["admin"]);
+    const d = store.get();
+    const o = sampleOrder();
+    const html = which === "kitchen" ? kitchenHtml(d, o, o.checks[0].lines, "SHASHLIKXONA") : receiptHtml(d, o, o.checks, which === "receipt", 0);
+    const p = which === "kitchen" ? d.settings.shashlikPrinter || d.settings.kitchenPrinter : d.settings.receiptPrinter;
+    if (!p) throw new L.KassaError("Avval Printerlar bo‘limida printerni tanlang");
+    await printHtml(html, p, d.settings.paperWidth);
   });
   handle("print:report", (from: string, to: string, title: string) => {
     need(["admin", "kassir"]);

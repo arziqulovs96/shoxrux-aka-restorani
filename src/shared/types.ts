@@ -139,6 +139,33 @@ export interface Settings {
   shashlikPrinter: string;
   /** Menyuni saytdan olish (o‘chiq — menyu faqat kassada) */
   siteSync: boolean;
+  /** Chek ko‘rinishi (Sozlamalar → Chek) */
+  receipt: ReceiptCfg;
+}
+
+/** Chekda nima chiqishi — har biri yoqib/o‘chiriladi */
+export type ReceiptField =
+  | "name" | "address" | "phone" | "orderNo" | "opened" | "closed" | "type" | "table" | "waiter" | "cashier"
+  | "customer" | "orderNote" | "lineNotes" | "colHeader" | "unitPrice" | "subtotal" | "payments" | "change" | "unpaidMark" | "footer" | "note";
+
+export interface ReceiptCfg {
+  fields: Record<ReceiptField, boolean>;
+  /** Shrift o‘lchamlari (px, 80 mm qog‘oz uchun; 58 mm da avtomatik kichrayadi) */
+  titleSize: number;
+  bodySize: number;
+  totalSize: number;
+  footerSize: number;
+  /** Logotip (oq-qora rasm, data URL) — bo‘sh bo‘lsa chiqmaydi */
+  logo: string;
+  logoWidth: number; // qog‘oz kengligining foizi
+  qr: boolean;
+  qrUrl: string;
+  qrText: string;
+  qrSize: number; // mm
+  /** Oshxona/shashlik cheki */
+  kitchenSize: number;
+  kitchenWaiter: boolean;
+  kitchenTime: boolean;
 }
 
 export interface Data {

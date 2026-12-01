@@ -1,7 +1,7 @@
 {
   "name": "dostlik-kassa",
   "productName": "Do'stlik Kassa",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Do‘stlik oilaviy restorani uchun kassa (POS) dasturi",
   "author": "Sardor Arziqulov (Vector57)",
   "license": "UNLICENSED",
@@ -18,7 +18,8 @@
   },
   "dependencies": {
     "better-sqlite3": "^11.7.0",
-    "electron-updater": "^6.3.9"
+    "electron-updater": "^6.3.9",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "^5.1.0",
