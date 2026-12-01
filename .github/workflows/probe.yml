@@ -1,0 +1,11 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for p in / /admin /admin/site /admin/login; do curl -sL "https://dostlik-res.netlify.app$p" -o a.html; for s in $(grep -o '/_next/static/[^"]*\.js' a.html | sort -u); do curl -sL "https://dostlik-res.netlify.app$s" >> all.js; done; done
+          grep -o 'AIza[0-9A-Za-z_-]\{35\}' all.js | sort -u
+          grep -o '"/api/[a-zA-Z0-9/_-]*"' all.js | sort -u | head -40
+          grep -o 'Authorization[^;]\{0,80\}' all.js | sort -u | head -5
