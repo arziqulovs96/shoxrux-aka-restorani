@@ -7,8 +7,19 @@ import { app, nativeImage, net, safeStorage } from "electron";
 import { dayDoc, dayKey, liveDoc, menuDoc, applyCmd, type CmdRecord, type SyncRequest, type SyncResponse } from "../src/shared/owner";
 import type { Data, Order } from "../src/shared/types";
 
-// Firebase veb kaliti ochiq (saytning o‘zida ham bor) — maxfiy emas
-const API_KEY = "AIzaSyBgiLCtA_3G54xywcr94hf6meJksdkQ6r8";
+// Firebase veb kaliti ochiq (saytning o‘zida ham bor) — maxfiy emas. Avval saytdan olinadi.
+const FALLBACK_KEY = "AIzaSyBgiLCtA_3G54xywcr94hf6meJksdkQ6r8";
+let apiKeyCache = "";
+async function apiKey() {
+  if (apiKeyCache) return apiKeyCache;
+  try {
+    const r = await net.fetch(`${deps.apiUrl().replace(/\/+$/, "")}/public/app-config`);
+    const j = (await r.json()) as { firebaseApiKey?: string };
+    if (r.ok && j.firebaseApiKey) apiKeyCache = j.firebaseApiKey;
+  } catch { /* internet yo‘q */ }
+  return apiKeyCache || FALLBACK_KEY;
+}
+const errText = (e: unknown) => (typeof e === "string" ? e : (e as { message?: string } | undefined)?.message);
 const AUTH_URL = process.env.KASSA_AUTH_URL ?? "https://identitytoolkit.googleapis.com/v1";
 const TOKEN_URL = process.env.KASSA_TOKEN_URL ?? "https://securetoken.googleapis.com/v1";
 const BACKFILL_DAYS = 60;
@@ -89,7 +100,7 @@ async function post(url: string, body: unknown, form = false) {
 async function token(): Promise<string> {
   if (idToken && idToken.exp > Date.now() + 60_000) return idToken.v;
   if (!saved) throw new Error("Ulanmagan");
-  const { ok, j } = await post(`${TOKEN_URL}/token?key=${API_KEY}`, { grant_type: "refresh_token", refresh_token: unseal(saved) }, true);
+  const { ok, j } = await post(`${TOKEN_URL}/token?key=${await apiKey()}`, { grant_type: "refresh_token", refresh_token: unseal(saved) }, true);
   if (!ok) {
     const msg = fbMsg(j);
     if (/muddati|o‘chirilgan|topilmadi/.test(msg)) { status.connected = false; }
@@ -105,7 +116,7 @@ export async function login(email: string, password: string) {
   if (!email || !password) throw new Error("Email va parolni kiriting");
   let res: { ok: boolean; j: { idToken?: string; refreshToken?: string; expiresIn?: string; error?: { message?: string } } };
   try {
-    res = await post(`${AUTH_URL}/accounts:signInWithPassword?key=${API_KEY}`, { email, password, returnSecureToken: true });
+    res = await post(`${AUTH_URL}/accounts:signInWithPassword?key=${await apiKey()}`, { email, password, returnSecureToken: true });
   } catch (e) {
     throw new Error(netMsg(e));
   }
@@ -193,8 +204,11 @@ export async function syncNow() {
       headers: { "content-type": "application/json", authorization: `Bearer ${await token()}` },
       body: JSON.stringify(body),
     });
-    const j = (await r.json().catch(() => ({}))) as SyncResponse & { error?: string };
-    if (!r.ok) throw new Error(r.status === 404 ? "Saytda kassa API hali o‘rnatilmagan" : j.error ?? `Server xatosi ${r.status}`);
+    const j = (await r.json().catch(() => ({}))) as SyncResponse & { error?: unknown };
+    if (!r.ok) {
+      if (r.status === 403) throw new Error("Bu akkauntda admin huquqi yo‘q");
+      throw new Error(r.status === 404 ? "Saytda kassa API hali o‘rnatilmagan" : errText(j.error) ?? `Server xatosi ${r.status}`);
+    }
     pendingAcks = [];
     menuHash = h;
     if (older.length) { saved.backfilled = older[older.length - 1]; persist(); }

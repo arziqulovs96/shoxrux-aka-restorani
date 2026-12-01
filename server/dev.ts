@@ -45,6 +45,7 @@ const server = http.createServer(async (req, res) => {
     const t = issue(email);
     return send(200, { id_token: t.idToken, refresh_token: rt, expires_in: "3600" });
   }
+  if (url.pathname === "/api/public/app-config") return send(200, { firebaseApiKey: "dev-kalit" });
   if (url.pathname.startsWith("/api/")) {
     const r = await handle(req.method ?? "GET", url.pathname.slice(4), url.searchParams, req.headers.authorization ?? null, body, {
       storage,

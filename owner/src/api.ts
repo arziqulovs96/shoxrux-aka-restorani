@@ -1,12 +1,22 @@
 // Server bilan aloqa: Firebase login (saytning admin akkaunti) + /api/owner/*
 import type { CmdRecord, Cmd, DayDoc, LiveDoc, MenuDoc } from "../../src/shared/owner";
 
-const KEY = "AIzaSyBgiLCtA_3G54xywcr94hf6meJksdkQ6r8"; // ochiq veb kalit
 const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const AUTH = local ? `${location.origin}/identity/v1` : "https://identitytoolkit.googleapis.com/v1";
 const TOKEN = local ? `${location.origin}/identity/v1` : "https://securetoken.googleapis.com/v1";
 const API = `${location.origin}/api`;
 const STORE = "dostlik-egasi";
+
+// Firebase veb kaliti (ochiq) saytning o‘zidan olinadi
+let keyP: Promise<string> | null = null;
+function KEY_() {
+  keyP ??= fetch(`${API}/public/app-config`).then((r) => r.json()).then((j) => {
+    if (!j.firebaseApiKey) throw new Error("Sayt sozlanmagan (Firebase kaliti yo‘q)");
+    return j.firebaseApiKey as string;
+  }).catch((e) => { keyP = null; throw e instanceof TypeError ? netErr() : e; });
+  return keyP;
+}
+const errText = (e: unknown) => (typeof e === "string" ? e : (e as { message?: string } | undefined)?.message);
 
 interface Session { email: string; refresh: string }
 let session: Session | null = (() => { try { return JSON.parse(localStorage.getItem(STORE) ?? "null"); } catch { return null; } })();
@@ -27,7 +37,7 @@ const ERR: Record<string, string> = {
 const netErr = () => new Error(navigator.onLine ? "Server bilan aloqa yo‘q" : "Internet yo‘q");
 
 export async function login(email: string, password: string) {
-  const r = await fetch(`${AUTH}/accounts:signInWithPassword?key=${KEY}`, {
+  const r = await fetch(`${AUTH}/accounts:signInWithPassword?key=${await KEY_()}`, {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ email: email.trim(), password, returnSecureToken: true }),
   }).catch(() => { throw netErr(); });
@@ -49,7 +59,7 @@ export function logout() {
 async function token(force = false) {
   if (!session) throw new Error("Kirish kerak");
   if (!force && id && id.exp > Date.now() + 60_000) return id.v;
-  const r = await fetch(`${TOKEN}/token?key=${KEY}`, {
+  const r = await fetch(`${TOKEN}/token?key=${await KEY_()}`, {
     method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: session.refresh }).toString(),
   }).catch(() => { throw netErr(); });
@@ -67,9 +77,10 @@ async function req<T>(method: string, path: string, body?: unknown, retry = true
   }).catch(() => { throw netErr(); });
   if (r.status === 401 && retry) { await token(true); return req(method, path, body, false); }
   const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { logout(); throw new Error("Bu akkauntga ruxsat yo‘q (admin emas)"); }
-  if (r.status === 404 && !j.error) throw new Error("Saytda kassa API hali o‘rnatilmagan");
-  if (!r.ok) throw new Error(j.error ?? `Xato ${r.status}`);
+  if (r.status === 401) { logout(); throw new Error("Qayta kiring"); }
+  if (r.status === 403) { logout(); throw new Error("Bu akkauntda admin huquqi yo‘q"); }
+  if (r.status === 404) throw new Error("Saytda kassa API hali o‘rnatilmagan");
+  if (!r.ok) throw new Error(errText(j.error) ?? `Xato ${r.status}`);
   return j as T;
 }
 const get = <T,>(p: string) => req<T>("GET", p);
