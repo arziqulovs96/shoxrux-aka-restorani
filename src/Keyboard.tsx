@@ -106,7 +106,10 @@ export function Keyboard() {
         </div>
       ))}
       <div className="osk-row">
-        <button className="osk-k wide" onClick={() => press("‘")}>‘</button>
+        <button className="osk-k" onClick={() => press("‘")}>‘</button>
+        <button className="osk-k" onClick={() => press("/")}>/</button>
+        <button className="osk-k" onClick={() => press(":")}>:</button>
+        <button className="osk-k" onClick={() => press("+")}>+</button>
         <button className="osk-k space" onClick={() => press(" ")}>Bo‘sh joy</button>
         <button className="osk-k wide" onClick={enter}>Enter</button>
         <button className="osk-k wide done" onClick={() => { field.blur(); setField(null); }}>Yopish ✓</button>

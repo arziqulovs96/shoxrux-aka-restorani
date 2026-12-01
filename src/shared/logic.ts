@@ -1,7 +1,7 @@
 // Kassa mantig‘i: sof funksiyalar (testlanadi). Main jarayon ma'lumotni shu orqali o‘zgartiradi.
 import { MENU_IMAGES, MENU_IMAGES_VERSION, MENU_SEED_VERSION, seedMenu } from "./menuSeed";
 import type {
-  CashEntry, Category, Check, Data, Line, Order, OrderType, Payment, Product, ReceiptCfg, Settings, Staff,
+  CashEntry, Category, Check, Data, Line, Order, OrderType, Payment, Product, QrSlot, ReceiptCfg, Settings, Staff,
 } from "./types";
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -14,7 +14,9 @@ export const DEFAULT_RECEIPT: ReceiptCfg = {
   },
   titleSize: 21, bodySize: 12.5, totalSize: 21, footerSize: 17,
   logo: "", logoWidth: 50,
-  qr: false, qrUrl: "", qrText: "Skanerlang", qrSize: 26,
+  qrSize: 24,
+  qrTelegram: { on: true, url: "https://t.me/cafe_dostlik_bot", text: "Telegram bot" },
+  qrInstagram: { on: false, url: "", text: "Instagram" },
   kitchenSize: 18, kitchenWaiter: true, kitchenTime: true,
 };
 
@@ -70,6 +72,11 @@ export function normalize(raw: Partial<Data> | null | undefined): Data {
   // 1.0.x dagi standart yozuvlar yangisiga almashtiriladi (o‘zgartirilgan bo‘lsa — tegilmaydi)
   if (raw.settings?.restaurantName === "Do‘stlik oilaviy restorani") raw.settings.restaurantName = d.settings.restaurantName;
   if (raw.settings?.receiptFooter === "Xaridingiz uchun rahmat! Yana kutib qolamiz.") raw.settings.receiptFooter = d.settings.receiptFooter;
+  // 1.4 dagi bitta QR → Telegram QR
+  const oldR = raw.settings?.receipt as (Partial<ReceiptCfg> & { qr?: boolean; qrUrl?: string; qrText?: string }) | undefined;
+  if (oldR && !oldR.qrTelegram && oldR.qrUrl?.trim()) {
+    oldR.qrTelegram = { on: !!oldR.qr, url: oldR.qrUrl.trim(), text: oldR.qrText || "Telegram bot" } satisfies QrSlot;
+  }
   return {
     ...d,
     ...raw,

@@ -539,17 +539,23 @@ function ReceiptEditor({ ctx }: { ctx: Ctx }) {
           {r.logo && <button className="btn sm" onClick={() => set({ logo: "" })}>Olib tashlash</button>}
         </div>
         {r.logo && <Size label="Logotip kengligi, %" k="logoWidth" min={20} max={100} />}
-        <h3>QR kod</h3>
-        <label className={`tgl ${r.qr ? "on" : ""}`}><input type="checkbox" checked={r.qr} onChange={(e) => set({ qr: e.target.checked })} /> Chek oxirida QR kod chiqsin</label>
-        {r.qr && (
-          <div className="grid2">
-            <label className="full"><span className="lbl">QR ichidagi havola yoki matn</span><input className="input" value={r.qrUrl} onChange={(e) => set({ qrUrl: e.target.value })} placeholder="https://t.me/cafe_dostlik_bot" /></label>
-            <label className="full"><span className="lbl">QR ostidagi yozuv</span><input className="input" value={r.qrText} onChange={(e) => set({ qrText: e.target.value })} placeholder="Telegram botimiz" /></label>
-            <div className="full"><Size label="QR o‘lchami, mm" k="qrSize" min={15} max={50} /></div>
+        <h3>QR kodlar (chek oxirida)</h3>
+        <p className="muted small">Ikkalasi yoqilsa — yonma-yon chiqadi. Har birini alohida o‘chirish mumkin.</p>
+        {([["qrTelegram", "Telegram bot", "https://t.me/cafe_dostlik_bot"], ["qrInstagram", "Instagram sahifa", "https://instagram.com/..."]] as const).map(([k, label, ph]) => (
+          <div key={k} className="qr-slot">
+            <label className={`tgl ${r[k].on ? "on" : ""}`}><input type="checkbox" checked={r[k].on} onChange={(e) => set({ [k]: { ...r[k], on: e.target.checked } })} /> {label}</label>
+            {r[k].on && (
+              <div className="grid2">
+                <label className="full"><span className="lbl">Havola</span><input className="input" value={r[k].url} onChange={(e) => set({ [k]: { ...r[k], url: e.target.value } })} placeholder={ph} /></label>
+                <label className="full"><span className="lbl">QR ostidagi yozuv</span><input className="input" value={r[k].text} onChange={(e) => set({ [k]: { ...r[k], text: e.target.value } })} /></label>
+                {!r[k].url.trim() && <p className="full red small">Havolani yozing — aks holda QR chiqmaydi</p>}
+              </div>
+            )}
           </div>
-        )}
+        ))}
+        {(r.qrTelegram.on || r.qrInstagram.on) && <Size label="QR o‘lchami, mm" k="qrSize" min={15} max={45} />}
         <div className="form-foot">
-          <button className="btn" onClick={() => setR({ ...DEFAULT_RECEIPT, logo: r.logo, qrUrl: r.qrUrl, qrText: r.qrText })}>Standartga qaytarish</button>
+          <button className="btn" onClick={() => setR({ ...DEFAULT_RECEIPT, logo: r.logo, qrTelegram: r.qrTelegram, qrInstagram: r.qrInstagram })}>Standartga qaytarish</button>
           <button className="btn" onClick={() => call("print:sample", view).then(() => toast("Namuna chek printerga yuborildi")).catch((e) => toast(e.message, "err"))} disabled={dirty} title={dirty ? "Avval saqlang" : ""}>Namunani chop etish</button>
           <button className="btn primary" disabled={!dirty} onClick={() => save({ ...t, receipt: r })}>Saqlash</button>
         </div>

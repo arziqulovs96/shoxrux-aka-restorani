@@ -150,6 +150,8 @@ export type ReceiptField =
   | "name" | "address" | "phone" | "orderNo" | "opened" | "closed" | "type" | "table" | "waiter" | "cashier"
   | "customer" | "orderNote" | "lineNotes" | "colHeader" | "unitPrice" | "subtotal" | "payments" | "change" | "unpaidMark" | "footer" | "note";
 
+export interface QrSlot { on: boolean; url: string; text: string }
+
 export interface ReceiptCfg {
   fields: Record<ReceiptField, boolean>;
   /** Shrift o‘lchamlari (px, 80 mm qog‘oz uchun; 58 mm da avtomatik kichrayadi) */
@@ -160,10 +162,14 @@ export interface ReceiptCfg {
   /** Logotip (oq-qora rasm, data URL) — bo‘sh bo‘lsa chiqmaydi */
   logo: string;
   logoWidth: number; // qog‘oz kengligining foizi
-  qr: boolean;
-  qrUrl: string;
-  qrText: string;
+  /** Eski bitta QR (1.4) — Telegram'ga ko‘chiriladi */
+  qr?: boolean;
+  qrUrl?: string;
+  qrText?: string;
   qrSize: number; // mm
+  /** Chek oxiridagi QR kodlar — har biri alohida yoqiladi */
+  qrTelegram: QrSlot;
+  qrInstagram: QrSlot;
   /** Oshxona/shashlik cheki */
   kitchenSize: number;
   kitchenWaiter: boolean;

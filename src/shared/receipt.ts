@@ -57,7 +57,8 @@ function page(d: D, body: string) {
   .total { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; font-size: ${px(r.totalSize)}; font-weight: 900; margin: 1.5mm 0; white-space: nowrap; }
   .foot { font-size: ${px(r.footerSize)}; font-weight: 900; text-transform: uppercase; text-align: center; line-height: 1.25; margin-top: 2mm; word-break: break-word; }
   .foot2 { font-size: ${px(r.bodySize)}; font-weight: 700; text-align: center; margin-top: 1mm; word-break: break-word; }
-  .qr { text-align: center; margin-top: 2mm; } .qr svg { display: block; margin: 0 auto; } .qr div { font-size: ${px(r.bodySize * 0.88)}; font-weight: 700; }
+  .qrs { display: flex; justify-content: center; gap: ${small ? 3 : 6}mm; margin-top: 2mm; }
+  .qr { text-align: center; } .qr svg { display: block; margin: 0 auto; } .qr div { font-size: ${px(r.bodySize * 0.88)}; font-weight: 700; }
   .big { font-size: ${px(r.kitchenSize * 1.2)}; font-weight: 900; }
   .kitem { display: flex; justify-content: space-between; gap: 8px; font-size: ${px(r.kitchenSize)}; font-weight: 800; margin: 1mm 0; }
   </style></head><body>${body}</body></html>`;
@@ -129,10 +130,19 @@ function tail(d: D) {
   let t = "";
   if (r.fields.footer && d.settings.receiptFooter) t += `<div class="foot">${esc(d.settings.receiptFooter)}</div>`;
   if (r.fields.note && d.settings.receiptNote) t += `<div class="foot2">${esc(d.settings.receiptNote)}</div>`;
-  if (r.qr && r.qrUrl.trim()) {
-    let svg = "";
-    try { svg = qrSvg(r.qrUrl.trim(), r.qrSize); } catch { svg = ""; }
-    if (svg) t += `<div class="qr">${svg}${r.qrText ? `<div>${esc(r.qrText)}</div>` : ""}</div>`;
+  const slots = [r.qrTelegram, r.qrInstagram].filter((q) => q?.on && q.url.trim());
+  if (slots.length) {
+    // ikkitasi yonma-yon — 58 mm qog‘ozda ham sig‘sin
+    const size = Math.min(r.qrSize, d.settings.paperWidth === 58 ? (slots.length > 1 ? 21 : 34) : (slots.length > 1 ? 30 : 45));
+    let html = "";
+    for (const q of slots) {
+      let svg = "";
+      // "instagram.com/..." → "https://instagram.com/..." (telefon kamerasi havola deb tanishi uchun)
+      const url = /^[\w-]+(\.[\w-]+)+(\/|$)/.test(q.url.trim()) ? `https://${q.url.trim()}` : q.url.trim();
+      try { svg = qrSvg(url, size); } catch { svg = ""; }
+      if (svg) html += `<div class="qr">${svg}${q.text ? `<div>${esc(q.text)}</div>` : ""}</div>`;
+    }
+    if (html) t += `<div class="qrs">${html}</div>`;
   }
   return t;
 }
