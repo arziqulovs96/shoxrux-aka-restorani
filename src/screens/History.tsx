@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { call } from "../api";
 import type { Ctx } from "../App";
 import { num, orderTotals } from "../shared/logic";
@@ -16,11 +16,13 @@ export function History({ ctx }: { ctx: Ctx }) {
   const [st, setSt] = useState("all");
   const [sel, setSel] = useState<Order | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const list = s.orders
-    .filter((o) => st === "all" || o.status === st)
-    .filter((o) => !q || String(o.no) === q.trim() || o.waiterName.toLowerCase().includes(q.toLowerCase()) || o.customer.phone.includes(q))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 300);
+  const [list, setList] = useState<Order[]>([]);
+  // Tarix bazadan olinadi (oxirgi 300 ta, qidiruv bilan)
+  useEffect(() => {
+    let live = true;
+    const t = setTimeout(() => call<Order[]>("history:list", { status: st, text: q }).then((x) => live && setList(x)).catch((e) => toast(e.message, "err")), q ? 250 : 0);
+    return () => { live = false; clearTimeout(t); };
+  }, [st, q, s.orders]); // eslint-disable-line react-hooks/exhaustive-deps
   const where = (o: Order) => (o.type === "zal" ? `${s.settings.halls.find((h) => h.id === o.hallId)?.name ?? ""} · ${o.table}-stol` : TYPE[o.type]);
   const day = (iso: string) => new Date(iso).toLocaleDateString("ru-RU");
 

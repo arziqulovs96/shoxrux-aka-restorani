@@ -2,6 +2,7 @@
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from "electron";
 import { spawn } from "node:child_process";
 import crypto from "node:crypto";
+import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -29,7 +30,16 @@ const imagesDir = () => path.join(app.getPath("userData"), "rasmlar");
 
 function publicState(): PublicState {
   const d = store.get();
-  return { ...d, staff: d.staff.map(({ pin: _pin, ...s }) => s), appVersion: app.getVersion() };
+  // Ekranga faqat kerakli qism: ochiq/oxirgi 24 soat buyurtmalari, oxirgi 2 kun kassa yozuvlari
+  const since = new Date(Date.now() - 2 * 86400_000).toISOString();
+  return { ...d, cash: d.cash.filter((c) => c.at >= since), staff: d.staff.map(({ pin: _pin, ...s }) => s), appVersion: app.getVersion() };
+}
+
+/** Har bir amal necha ms olgani (Tizim holati uchun) */
+const timings: { name: string; ms: number }[] = [];
+function timed(name: string, ms: number) {
+  timings.push({ name, ms });
+  if (timings.length > 300) timings.shift();
 }
 
 function broadcast() {
@@ -38,9 +48,11 @@ function broadcast() {
 
 /** O‘zgartiruvchi amal: bajariladi, saqlanadi va oynaga yuboriladi */
 function mutate<T>(fn: (d: Data) => T): T {
+  const t = performance.now();
   const r = fn(store.get());
   store.save();
   broadcast();
+  timed("amal", performance.now() - t);
   return r;
 }
 
@@ -86,6 +98,20 @@ async function syncMenu() {
   } finally {
     syncing = false;
   }
+}
+
+/** Orqa fonda chop etish; xato bo‘lsa ekranga xabar */
+function backgroundPrint(html: string, printer: string, label: string) {
+  const t = performance.now();
+  const d = store.get();
+  printHtml(html, printer, d.settings.paperWidth)
+    .then(() => timed("chop", performance.now() - t))
+    .catch((e) => win?.webContents.send("notice", { kind: "err", text: `${label} chop etilmadi: ${e instanceof Error ? e.message : e}` }));
+}
+
+function reportFor(from: string, to: string) {
+  const d = store.get();
+  return L.report({ orders: store.ordersBetween(from, to), cash: d.cash, debts: d.debts }, new Date(from), new Date(to));
 }
 
 // ───────── Chop etish ─────────
@@ -134,7 +160,7 @@ function registerIpc() {
   });
   handle("order:dropIfEmpty", (o: string) => mutate((d) => L.dropIfEmpty(d, o)));
 
-  handle("order:kitchen", async (orderId: string) => {
+  handle("order:kitchen", (orderId: string) => {
     need();
     const { order, items } = mutate((d) => L.sendKitchen(d, orderId));
     const d = store.get();
@@ -142,36 +168,24 @@ function registerIpc() {
       { station: "shashlik", printer: d.settings.shashlikPrinter, label: "SHASHLIKXONA" },
       { station: "kitchen", printer: d.settings.printKitchen ? d.settings.kitchenPrinter : "", label: "OSHXONA" },
     ];
-    const printed: string[] = [];
-    const errors: string[] = [];
+    const printing: string[] = [];
     for (const g of groups) {
       const list = items.filter((i) => i.station === g.station);
       if (!list.length || !g.printer) continue;
-      try {
-        await printHtml(kitchenHtml(d, order, list, g.label), g.printer, d.settings.paperWidth);
-        printed.push(g.label.toLowerCase());
-      } catch (e) {
-        errors.push(`${g.label}: ${e instanceof Error ? e.message : e}`);
-      }
+      printing.push(g.label.toLowerCase());
+      // chop etish orqa fonda — ekran kutib turmaydi
+      backgroundPrint(kitchenHtml(d, structuredClone(order), list, g.label), g.printer, g.label);
     }
-    return { count: items.length, printed, errors };
+    return { count: items.length, printed: printing, errors: [] };
   });
 
   handle("order:pay", async (orderId: string, checkId: string, payments: Parameters<typeof L.pay>[3], debtor?: L.Debtor) => {
     const by = need(["admin", "kassir"]);
     const r = mutate((d) => L.pay(d, orderId, checkId, payments, by, debtor));
     const d = store.get();
-    let printed = false;
-    let printError = "";
-    if (d.settings.printOnPay && d.settings.receiptPrinter) {
-      try {
-        await printHtml(receiptHtml(d, r.order, [r.check], true, r.change), d.settings.receiptPrinter, d.settings.paperWidth);
-        printed = true;
-      } catch (e) {
-        printError = e instanceof Error ? e.message : String(e);
-      }
-    }
-    return { change: r.change, closed: r.order.status === "paid", printed, printError };
+    const printed = !!(d.settings.printOnPay && d.settings.receiptPrinter);
+    if (printed) backgroundPrint(receiptHtml(d, r.order, [r.check], true, r.change), d.settings.receiptPrinter, "Chek");
+    return { change: r.change, closed: r.order.status === "paid", printed, printError: "" };
   });
 
   handle("print:bill", async (orderId: string, checkId: string | null, final: boolean) => {
@@ -205,14 +219,37 @@ function registerIpc() {
   handle("print:report", (from: string, to: string, title: string) => {
     need(["admin", "kassir"]);
     const d = store.get();
-    const html = reportHtml(d, L.report(d, new Date(from), new Date(to)), title);
+    const html = reportHtml(d, reportFor(from, to), title);
     return printOrPreview(html, d.settings.receiptPrinter);
+  });
+  handle("report:get", (from: string, to: string) => {
+    need(["admin", "kassir"]);
+    const t = performance.now();
+    const r = reportFor(from, to);
+    timed("hisobot", performance.now() - t);
+    return r;
+  });
+  handle("history:list", (q: { status?: string; text?: string }) => { need(); return store.history(q); });
+  handle("diag:get", async () => {
+    need();
+    const st = store.stats();
+    const metrics = app.getAppMetrics();
+    const sorted = (n: string) => timings.filter((x) => x.name === n).map((x) => x.ms).sort((a, b) => a - b);
+    const sum = (a: number[]) => (a.length ? { median: Math.round(a[Math.floor(a.length / 2)] * 10) / 10, max: Math.round(a[a.length - 1]), count: a.length } : null);
+    return {
+      cpu: os.cpus()[0]?.model ?? "?", cores: os.cpus().length, ramGb: Math.round((os.totalmem() / 1073741824) * 10) / 10,
+      freeGb: Math.round((os.freemem() / 1073741824) * 10) / 10, os: `${os.type()} ${os.release()}`, ...st,
+      appMb: Math.round(metrics.reduce((x, m) => x + m.memory.workingSetSize, 0) / 1024),
+      amal: sum(sorted("amal")), hisobot: sum(sorted("hisobot")), chop: sum(sorted("chop")),
+      uptimeMin: Math.round(process.uptime() / 60),
+    };
   });
   handle("printers:list", () => (win ? listPrinters(win) : []));
 
   handle("data:clear", () => {
     need(["admin"]);
     mutate((d) => L.clearData(d));
+    store.clearAll();
   });
   handle("stop:toggle", (productId: string) => { need(["admin", "kassir"]); mutate((d) => L.toggleStop(d, productId)); });
   handle("cash:add", (e: { type: "kirim" | "chiqim"; amount: number; note: string }) => {
@@ -401,5 +438,5 @@ app.whenReady().then(() => {
   setInterval(syncMenu, 5 * 60_000);
 });
 
-app.on("before-quit", () => store.writeNow());
+app.on("before-quit", () => store.close());
 app.on("window-all-closed", () => app.quit());

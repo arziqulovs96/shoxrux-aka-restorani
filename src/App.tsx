@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { call, onState, onUpdate } from "./api";
+import { call, onNotice, onState, onUpdate } from "./api";
 import emblem from "./assets/emblem.svg";
 import { openOrders, type Actor } from "./shared/logic";
 import type { PublicState, UpdateState } from "./shared/types";
@@ -56,7 +56,8 @@ export function App() {
         setUpdOpen(true);
       }
     });
-    return () => { a(); b(); };
+    const c = onNotice((n) => toast(n.text, n.kind));
+    return () => { a(); b(); c(); };
   }, []);
 
   const lock = useCallback(async () => {
@@ -64,16 +65,6 @@ export function App() {
     setMe(null);
     setView({ name: "tables" });
   }, []);
-
-  // 10 daqiqa harakatsiz qolsa — avtomatik qulflanadi
-  const idle = useRef(Date.now());
-  useEffect(() => {
-    const bump = () => { idle.current = Date.now(); };
-    window.addEventListener("pointerdown", bump);
-    window.addEventListener("keydown", bump);
-    const t = setInterval(() => { if (me && Date.now() - idle.current > 10 * 60_000) lock(); }, 30_000);
-    return () => { window.removeEventListener("pointerdown", bump); window.removeEventListener("keydown", bump); clearInterval(t); };
-  }, [me, lock]);
 
   if (!s) return <div className="splash"><img src={emblem} alt="" /></div>;
 

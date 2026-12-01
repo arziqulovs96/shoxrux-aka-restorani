@@ -13,7 +13,23 @@ export async function listPrinters(win: BrowserWindow): Promise<PrinterInfo[]> {
 
 const mmToPx = (mm: number) => Math.round((mm * 96) / 25.4);
 
-export async function printHtml(html: string, deviceName: string, widthMm: 58 | 80): Promise<void> {
+let queue: Promise<unknown> = Promise.resolve();
+
+/** Cheklar navbat bilan, bittadan chop etiladi; printer javob bermasa 25 soniyada to‘xtatiladi */
+export function printHtml(html: string, deviceName: string, widthMm: 58 | 80): Promise<void> {
+  const job = queue.then(() => withTimeout(printNow(html, deviceName, widthMm), 25_000));
+  queue = job.catch(() => undefined);
+  return job;
+}
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("Printer javob bermadi (ulanganini tekshiring)")), ms);
+    p.then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+  });
+}
+
+async function printNow(html: string, deviceName: string, widthMm: 58 | 80): Promise<void> {
   const w = new BrowserWindow({
     show: false,
     width: mmToPx(widthMm),
@@ -49,6 +65,6 @@ export async function printHtml(html: string, deviceName: string, widthMm: 58 | 
       );
     });
   } finally {
-    w.destroy();
+    if (!w.isDestroyed()) w.destroy();
   }
 }

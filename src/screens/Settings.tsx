@@ -14,6 +14,7 @@ const TABS = [
   { id: "products", label: "Mahsulotlar", icon: "list" },
   { id: "printers", label: "Printerlar", icon: "printer" },
   { id: "update", label: "Yangilanish", icon: "download" },
+  { id: "diag", label: "Tizim holati", icon: "chart" },
 ] as const;
 
 export function Settings({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; onUpdate: () => void }) {
@@ -34,6 +35,7 @@ export function Settings({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; o
         {tab === "products" && <Products ctx={ctx} />}
         {tab === "printers" && <Printers ctx={ctx} />}
         {tab === "update" && <UpdateTab ctx={ctx} upd={upd} onUpdate={onUpdate} />}
+        {tab === "diag" && <Diag />}
       </div>
     </div>
   );
@@ -393,5 +395,46 @@ function CreditsButton() {
         </Modal>
       )}
     </>
+  );
+}
+
+interface DiagInfo {
+  cpu: string; cores: number; ramGb: number; freeGb: number; os: string; orders: number; open: number; dbBytes: number; inMemory: number;
+  appMb: number; uptimeMin: number;
+  amal: { median: number; max: number; count: number } | null; hisobot: { median: number; max: number; count: number } | null; chop: { median: number; max: number; count: number } | null;
+}
+
+/** Kompyuter va dastur tezligi — muammo bo‘lsa shu ekran rasmini dasturchiga yuboring */
+function Diag() {
+  const [d, setD] = useState<DiagInfo | null>(null);
+  useEffect(() => {
+    const load = () => call<DiagInfo>("diag:get").then(setD).catch(() => {});
+    load();
+    const t = setInterval(load, 5000);
+    return () => clearInterval(t);
+  }, []);
+  if (!d) return <div className="card">Yuklanmoqda…</div>;
+  const ms = (x: DiagInfo["amal"]) => (x ? `${x.median} ms (eng sekini ${x.max} ms, ${x.count} marta)` : "hali o‘lchanmadi");
+  const verdict = !d.amal ? "" : d.amal.median < 30 ? "A'lo — bosilishi bilan bajariladi" : d.amal.median < 100 ? "Yaxshi" : "Sekin — rasmni dasturchiga yuboring";
+  return (
+    <div className="card form">
+      <h2>Tizim holati</h2>
+      <p className="muted small">Muammo bo‘lsa, shu ekranni rasmga olib dasturchiga yuboring.</p>
+      <h3>Kompyuter</h3>
+      <div className="rrow"><span>Protsessor</span><b>{d.cpu} · {d.cores} yadro</b></div>
+      <div className="rrow"><span>Operativ xotira (RAM)</span><b>{d.ramGb} GB (bo‘sh: {d.freeGb} GB)</b></div>
+      <div className="rrow"><span>Windows</span><b>{d.os}</b></div>
+      <h3>Dastur</h3>
+      <div className="rrow"><span>Har bosish (taom qo‘shish, + / −)</span><b>{ms(d.amal)}</b></div>
+      {verdict && <div className="rrow"><span>Baho</span><b className={d.amal && d.amal.median >= 100 ? "red" : "green"}>{verdict}</b></div>}
+      <div className="rrow"><span>Hisobot tayyorlash</span><b>{ms(d.hisobot)}</b></div>
+      <div className="rrow"><span>Chek chop etish</span><b>{ms(d.chop)}</b></div>
+      <div className="rrow"><span>Dastur egallagan xotira</span><b>{d.appMb} MB</b></div>
+      <div className="rrow"><span>Ishlab turibdi</span><b>{d.uptimeMin} daqiqa</b></div>
+      <h3>Ma'lumotlar bazasi</h3>
+      <div className="rrow"><span>Jami buyurtmalar</span><b>{d.orders} (ochiq: {d.open})</b></div>
+      <div className="rrow"><span>Ekranda (oxirgi 24 soat)</span><b>{d.inMemory}</b></div>
+      <div className="rrow"><span>Baza hajmi</span><b>{(d.dbBytes / 1048576).toFixed(1)} MB</b></div>
+    </div>
   );
 }

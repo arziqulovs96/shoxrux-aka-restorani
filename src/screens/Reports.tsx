@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { call } from "../api";
 import type { Ctx } from "../App";
-import { num, report } from "../shared/logic";
+import { num, type Report } from "../shared/logic";
 import { Icon, METHOD, hhmm, useToast } from "../ui";
 import { ReceiptPreview } from "./OrderScreen";
 
@@ -45,8 +45,15 @@ export function Reports({ ctx }: { ctx: Ctx }) {
   const [b, setB] = useState(iso(new Date()));
   const [preview, setPreview] = useState<string | null>(null);
   const [from, to] = range(rid, a, b);
-  const r = useMemo(() => report(s, from, to), [s, from.getTime(), to.getTime()]);
+  const [r, setR] = useState<Report | null>(null);
+  // Hisobot bazadan olinadi (kassa ekrani tez ishlashi uchun hamma tarix xotirada turmaydi)
+  useEffect(() => {
+    let live = true;
+    call<Report>("report:get", from.toISOString(), to.toISOString()).then((x) => live && setR(x)).catch((e) => toast(e.message, "err"));
+    return () => { live = false; };
+  }, [from.getTime(), to.getTime(), s.orders]); // eslint-disable-line react-hooks/exhaustive-deps
   const title = `Z-hisobot: ${RANGES.find((x) => x.id === rid)?.label}`;
+  if (!r) return <div className="page"><p className="muted">Hisobot tayyorlanmoqda…</p></div>;
   const maxP = Math.max(1, ...r.products.map((p) => p.sum));
   const day = (v: string) => new Date(v).toLocaleDateString("ru-RU");
 

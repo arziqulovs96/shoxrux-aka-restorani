@@ -73,8 +73,11 @@ export function OrderScreen({ ctx, orderId, back }: { ctx: Ctx; orderId: string;
     run(
       call<{ printed: string[]; count: number; errors: string[] }>("order:kitchen", order.id).then((r) => {
         if (!r.count) toast("Yangi taom yo‘q — hammasi tasdiqlangan", "info");
-        else toast(r.printed.length ? `Tasdiqlandi ✓ Chek: ${r.printed.join(", ")}` : `Tasdiqlandi ✓ (${r.count} ta)`);
-        for (const e of r.errors) toast(`Chop etilmadi — ${e}`, "err");
+        else {
+          toast(r.printed.length ? `Tasdiqlandi ✓ Chek: ${r.printed.join(", ")}` : `Tasdiqlandi ✓ (${r.count} ta)`);
+          // Zim-Zim'dagidek: tasdiqlangach zallar ekraniga qaytadi
+          go({ name: back } as never);
+        }
       }),
     );
 
