@@ -139,6 +139,8 @@ export interface Settings {
   shashlikPrinter: string;
   /** Menyuni saytdan olish (o‘chiq — menyu faqat kassada) */
   siteSync: boolean;
+  /** Ekran klaviaturasi (sensorli kassa uchun) */
+  osk?: boolean;
   /** Chek ko‘rinishi (Sozlamalar → Chek) */
   receipt: ReceiptCfg;
 }

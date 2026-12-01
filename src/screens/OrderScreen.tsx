@@ -518,7 +518,7 @@ function CustomerDialog({ order, onClose }: { order: Order; onClose: () => void 
           {order.type !== "zal" && (
             <>
               <label className="lbl">Telefon raqami</label>
-              <input className={`input ${field === "phone" ? "focus" : ""}`} value={c.phone} onFocus={() => setField("phone")} onChange={(e) => setC({ ...c, phone: e.target.value })} placeholder="+998 __ ___ __ __" />
+              <input data-osk="off" className={`input ${field === "phone" ? "focus" : ""}`} value={c.phone} onFocus={() => setField("phone")} onChange={(e) => setC({ ...c, phone: e.target.value })} placeholder="+998 __ ___ __ __" />
               <label className="lbl">Mijoz ismi</label>
               <input className="input" value={c.name} onFocus={() => setField("other")} onChange={(e) => setC({ ...c, name: e.target.value })} />
               {order.type === "yetkaz" && (

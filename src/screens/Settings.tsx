@@ -54,13 +54,14 @@ function useSave() {
 function General({ ctx }: { ctx: Ctx }) {
   const st = ctx.s.settings;
   const save = useSave();
-  const [f, setF] = useState({ serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync });
+  const [f, setF] = useState({ osk: st.osk !== false, serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync });
   return (
     <div className="card form">
       <h2>Umumiy sozlamalar</h2>
       <div className="grid2">
         <label><span className="lbl">Xizmat haqi, %</span><input className="input" type="number" min={0} max={50} value={f.serviceRate} onChange={(e) => setF({ ...f, serviceRate: Number(e.target.value) })} /></label>
         <label className="check-row"><input type="checkbox" checked={f.serviceOnTakeaway} onChange={(e) => setF({ ...f, serviceOnTakeaway: e.target.checked })} /> Olib ketish va yetkazishda ham xizmat haqi olinsin</label>
+        <label className="check-row full"><input type="checkbox" checked={f.osk} onChange={(e) => setF({ ...f, osk: e.target.checked })} /> Ekran klaviaturasi (sensorli ekranda matn yozish uchun)</label>
         <label className="check-row full"><input type="checkbox" checked={f.siteSync} onChange={(e) => setF({ ...f, siteSync: e.target.checked })} /> Menyuni saytdan ham olish (odatda o‘chiq — menyu faqat kassada)</label>
         <label className="full"><span className="lbl">Sayt manzili</span><input className="input" value={f.apiUrl} onChange={(e) => setF({ ...f, apiUrl: e.target.value })} /></label>
       </div>
