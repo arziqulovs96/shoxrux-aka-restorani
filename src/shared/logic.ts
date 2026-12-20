@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shashlikPrinter: "",
   siteSync: false,
   receipt: DEFAULT_RECEIPT,
+  lock: { code: "7875", settings: true, reports: true },
   halls: [
     { id: "zal", name: "ZAL", tables: 14 },
     { id: "zal2", name: "ZAL 2", tables: 11 },
@@ -84,6 +85,7 @@ export function normalize(raw: Partial<Data> | null | undefined): Data {
       ...d.settings,
       ...(raw.settings ?? {}),
       receipt: { ...d.settings.receipt, ...(raw.settings?.receipt ?? {}), fields: { ...d.settings.receipt.fields, ...(raw.settings?.receipt?.fields ?? {}) } },
+      lock: { ...d.settings.lock, ...(raw.settings?.lock ?? {}) },
     },
     site: { ...d.site, ...(raw.site ?? {}) },
     local: { ...d.local, ...(raw.local ?? {}) },

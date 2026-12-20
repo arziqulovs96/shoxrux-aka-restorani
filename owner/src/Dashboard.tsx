@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { dayKey, type DayDoc, type LiveDoc } from "../../src/shared/owner";
+import { dayKey, dayStart, type DayDoc, type LiveDoc } from "../../src/shared/owner";
 import { api } from "./api";
 import { ago, Bars, dayTitle, ErrorBox, hhmm, Icon, Loading, METHOD, som, somFull } from "./ui";
 
@@ -10,6 +10,7 @@ export function Dashboard() {
   const today = dayKey(new Date());
   const [day, setDay] = useState(today);
   const [doc, setDoc] = useState<DayDoc | null | undefined>(undefined);
+  const [prev, setPrev] = useState<DayDoc | null>(null);
   const [live, setLive] = useState<LiveDoc | null>(null);
   const [err, setErr] = useState("");
   const [item, setItem] = useState<string | null>(null);
@@ -19,8 +20,8 @@ export function Dashboard() {
 
   const load = useCallback(() => {
     setErr("");
-    Promise.all([api.days(day, day), api.live()])
-      .then(([d, l]) => { setDoc(d[0] ?? null); setLive(l); })
+    Promise.all([api.days(shift(day, -7), day), api.live()])
+      .then(([d, l]) => { setDoc(d.find((x) => x.day === day) ?? null); setPrev(d.find((x) => x.day === shift(day, -7)) ?? null); setLive(l); })
       .catch((e) => setErr(e.message));
   }, [day]);
   useEffect(() => { setDoc(undefined); setItem(null); load(); }, [load]);
@@ -72,6 +73,10 @@ export function Dashboard() {
           <div className="hero card">
             <span>Tushum</span>
             <b>{som(r.revenue)} <small>so‘m</small></b>
+            {prev && prev.report.revenue > 0 && (() => {
+              const p = Math.round(((r.revenue - prev.report.revenue) / prev.report.revenue) * 100);
+              return <em className={`trend ${p >= 0 ? "up" : "down"}`}>{p >= 0 ? "▲" : "▼"} {Math.abs(p)}% · o‘tgan {["yakshanba", "dushanba", "seshanba", "chorshanba", "payshanba", "juma", "shanba"][dayStart(prev.day).getDay()]}ga nisbatan</em>;
+            })()}
             <div className="kpis">
               <div><b>{r.orders}</b><span>buyurtma</span></div>
               <div><b>{som(r.avgCheck)}</b><span>o‘rtacha chek</span></div>
@@ -122,6 +127,8 @@ export function Dashboard() {
               {Object.entries(r.byMethod).sort((a, b) => b[1] - a[1]).map(([m, v]) => (
                 <div key={m} className="row"><span className="name">{METHOD[m] ?? m}</span><b>{som(v)}</b></div>
               ))}
+              {r.service > 0 && <div className="row"><span className="name">Shundan xizmat haqi</span><b>{som(r.service)}</b></div>}
+              {r.discount > 0 && <div className="row"><span className="name">Chegirmalar</span><b>−{som(r.discount)}</b></div>}
               {r.cancelled > 0 && <div className="row"><span className="name">Bekor qilingan buyurtmalar</span><b>{r.cancelled}</b></div>}
             </div>
           </div>

@@ -45,6 +45,10 @@ describe("egasi ilovasi ma'lumotlari", () => {
     expect(live.openOrders).toBe(1);
     expect(live.tables[0].where).toBe("ZAL · 4");
     expect(live.openSum).toBe(L.menu(d).products[0].price);
+    // xizmat haqi bo‘lsa — kassadagi summa bilan bir xil
+    L.setService(d, o.id, 10, w);
+    expect(liveDoc(d, "1").openSum).toBe(L.orderTotals(o).total);
+    expect(liveDoc(d, "1").openSum).toBe(Math.round(L.menu(d).products[0].price * 1.1));
   });
   it("buyruqlar: narx, vaqtincha o‘chirish, o‘chirish, yangi taom, bo‘lim chek yo‘nalishi", () => {
     const { d, prods } = sold();

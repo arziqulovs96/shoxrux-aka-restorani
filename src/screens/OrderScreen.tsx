@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { call } from "../api";
 import type { Ctx } from "../App";
-import emblem from "../assets/emblem.svg";
+import { logoOf } from "../brand";
 import { checkTotals, menu, num, orderTotals } from "../shared/logic";
 import type { Check, Line, Order, PayMethod, Product } from "../shared/types";
 import { Icon, Keypad, Modal, elapsed, useClock, useToast } from "../ui";
@@ -121,7 +121,7 @@ export function OrderScreen({ ctx, orderId, back }: { ctx: Ctx; orderId: string;
           {shown.map((p) => (
             <button key={p.id} className={`pcard ${stop.has(p.id) ? "stopped" : ""}`} onClick={() => add(p)}>
               <div className="pimg">
-                {p.image ? <img src={p.image} alt="" loading="lazy" draggable={false} /> : <div className="pimg-ph"><img src={emblem} alt="" /></div>}
+                {p.image ? <img src={p.image} alt="" loading="lazy" draggable={false} /> : <div className="pimg-ph"><img src={logoOf(ctx.s)} alt="" /></div>}
                 {inCheck.get(p.id) ? <i className="pqty">{inCheck.get(p.id)}</i> : null}
                 {stop.has(p.id) && <span className="stop-tag">Tugagan</span>}
               </div>

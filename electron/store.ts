@@ -72,12 +72,26 @@ function orderRow(o: Order, v = JSON.stringify(o)) {
   return { id: o.id, no: o.no, status: o.status, type: o.type, createdAt: o.createdAt, closedAt: o.closedAt, data: v };
 }
 
-export function load(): Data {
+/** Boshqa restoran uchun boshlang‘ich sozlamalar: bo‘sh menyu, o‘z nomi, Do‘stlik'ga oid narsalarsiz */
+function genericDefaults(d: Data) {
+  d.menuSeed = 99; // Do‘stlik menyusi hech qachon qo‘yilmaydi
+  d.menuImages = 99;
+  d.settings.restaurantName = "Restoran";
+  d.settings.receiptFooter = "XARIDINGIZ UCHUN RAHMAT!";
+  d.settings.receiptNote = "";
+  d.settings.apiUrl = "";
+  d.settings.siteSync = false;
+  d.settings.startBackground = "grad:#141e30,#243b55";
+  d.settings.receipt = { ...d.settings.receipt, qrTelegram: { on: false, url: "", text: "Telegram" }, qrInstagram: { on: false, url: "", text: "Instagram" } };
+}
+
+export function load(brand: "dostlik" | "generic" = "dostlik"): Data {
   openDb();
   const hasData = (db.prepare("SELECT COUNT(*) c FROM kv").get() as { c: number }).c > 0;
   if (!hasData) {
-    const old = migrateJson();
+    const old = brand === "generic" ? null : migrateJson();
     const d = old ?? normalize(null);
+    if (brand === "generic") genericDefaults(d);
     applyMenuSeed(d);
     applyMenuImages(d);
     db.transaction(() => {

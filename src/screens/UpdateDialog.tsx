@@ -1,11 +1,12 @@
 import { call } from "../api";
 import emblem from "../assets/emblem.svg";
+import plate from "../assets/plate.svg";
 import type { UpdateState } from "../shared/types";
 import { Icon, Modal } from "../ui";
 
 const mb = (b = 0) => (b / 1048576).toFixed(1);
 
-export function UpdateDialog({ u, onClose }: { u: UpdateState; onClose: () => void }) {
+export function UpdateDialog({ u, onClose, generic }: { u: UpdateState; onClose: () => void; generic?: boolean }) {
   const pct = Math.max(0, Math.min(100, u.percent ?? 0));
   const downloading = u.phase === "available" || u.phase === "downloading";
   const eta = u.speed && u.total && u.transferred ? Math.ceil((u.total - u.transferred) / u.speed) : null;
@@ -13,7 +14,7 @@ export function UpdateDialog({ u, onClose }: { u: UpdateState; onClose: () => vo
   return (
     <Modal title="Dastur yangilanishi" onClose={onClose} width={560}>
       <div className="upd">
-        <div className={`upd-logo ${downloading ? "pulse" : ""}`}><img src={emblem} alt="" /></div>
+        <div className={`upd-logo ${downloading ? "pulse" : ""}`}><img src={generic ? plate : emblem} alt="" /></div>
 
         {u.phase === "checking" && <><h2>Tekshirilmoqda…</h2><p className="muted">Yangi versiya bor-yo‘qligi tekshirilmoqda</p></>}
         {(u.phase === "none" || u.phase === "idle") && (

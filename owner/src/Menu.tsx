@@ -29,7 +29,7 @@ function shrink(file: File): Promise<string> {
 }
 
 /** Menyu boshqaruvi: narx, nom, rasm, vaqtincha o‘chirish, o‘chirish, chek yo‘nalishi */
-export function Menu() {
+export function Menu(_: { canEdit: boolean }) {
   const [m, setM] = useState<MenuDoc | null | undefined>(undefined);
   const [err, setErr] = useState("");
   const [cat, setCat] = useState<string>("all");
@@ -66,7 +66,8 @@ export function Menu() {
     toast("Yuborildi — kassa 2 daqiqa ichida qabul qiladi");
   };
 
-  const list = useMemo(() => (m?.products ?? []).filter((p) => (cat === "all" || p.categoryId === cat) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))), [m, cat, q]);
+  const list = useMemo(() => (m?.products ?? []).filter((p) => (cat === "all" || (cat === "stop" ? p.stopped : p.categoryId === cat)) && (!q || p.name.toLowerCase().includes(q.toLowerCase()))), [m, cat, q]);
+  const stopped = (m?.products ?? []).filter((p) => p.stopped).length;
 
   if (err) return <div className="page"><ErrorBox error={err} retry={load} /></div>;
   if (m === undefined) return <div className="page"><Loading /></div>;
@@ -84,7 +85,8 @@ export function Menu() {
       {pending.length > 0 && <div className="pending"><span className="spin" /> {pending.length} ta o‘zgarish kassaga yetib borishi kutilmoqda</div>}
       <label className="search"><Icon name="search" size={18} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Taom qidirish" /></label>
       <div className="chips scroll">
-        <button className={`chip ${cat === "all" ? "on" : ""}`} onClick={() => setCat("all")}>Hammasi</button>
+        <button className={`chip ${cat === "all" ? "on" : ""}`} onClick={() => setCat("all")}>Hammasi ({m.products.length})</button>
+        {stopped > 0 && <button className={`chip warn ${cat === "stop" ? "on" : ""}`} onClick={() => setCat("stop")}>Sotuvda yo‘q ({stopped})</button>}
         {m.categories.map((c) => <button key={c.id} className={`chip ${cat === c.id ? "on" : ""}`} onClick={() => setCat(c.id)}>{c.name}</button>)}
       </div>
       <div className="plist">
@@ -105,7 +107,7 @@ export function Menu() {
       <p className="muted small c">Kassa menyuni yangilagan: {ago(m.updatedAt)} · Tugma — sotuvda bor/yo‘q</p>
       <button className="fab" onClick={() => setEdit("new")} aria-label="Yangi taom"><Icon name="plus" size={28} /></button>
 
-      {edit && <EditProduct menu={m} p={edit === "new" ? null : edit} defCat={cat !== "all" ? cat : m.categories[0]?.id} onClose={() => setEdit(null)} send={send} />}
+      {edit && <EditProduct menu={m} p={edit === "new" ? null : edit} defCat={cat !== "all" && cat !== "stop" ? cat : m.categories[0]?.id} onClose={() => setEdit(null)} send={send} />}
       {cats && <Categories menu={m} onClose={() => setCats(false)} send={send} />}
     </div>
   );
@@ -156,11 +158,11 @@ function EditProduct({ menu, p, defCat, onClose, send }: { menu: MenuDoc; p: Pro
       <label className="field"><span>Nomi</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></label>
       <label className="field"><span>Narxi, so‘m</span><input inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value.replace(/[^\d]/g, "") })} /></label>
       {price > 0 && <p className="muted small">{som(price)} so‘m</p>}
-      <label className="field"><span>Bo‘lim</span>
-        <select value={f.categoryId} onChange={(e) => setF({ ...f, categoryId: e.target.value })}>
-          {menu.categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
+      <div className="field"><span>Bo‘lim</span>
+        <div className="cat-pick">
+          {menu.categories.map((c) => <button key={c.id} type="button" className={`chip ${f.categoryId === c.id ? "on" : ""}`} onClick={() => setF({ ...f, categoryId: c.id })}>{c.name}</button>)}
+        </div>
+      </div>
       <button className="btn primary wide" disabled={busy} onClick={save}>{busy ? "Yuborilmoqda…" : "Saqlash"}</button>
       {p && (!del
         ? <button className="btn danger-text wide" onClick={() => setDel(true)}><Icon name="trash" size={18} /> Menyudan o‘chirish</button>

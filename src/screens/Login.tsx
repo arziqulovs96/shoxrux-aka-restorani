@@ -2,7 +2,7 @@
 import { useEffect, useState } from "react";
 import { call } from "../api";
 import davra from "../assets/davra.jpg";
-import emblem from "../assets/emblem.svg";
+import { appNameOf, isGeneric, logoOf } from "../brand";
 import salatlar from "../assets/salatlar.jpg";
 import zal from "../assets/zal.jpg";
 import type { Actor } from "../shared/logic";
@@ -86,12 +86,14 @@ export function Login({ s, onLogin }: { s: PublicState; onLogin: (a: Actor) => v
       {panel === "bg" && (
         <div className="bg-panel">
           <b>Fonni o‘zgartirish</b>
+          {!isGeneric(s) && <>
           <h4>Rasmlar</h4>
           <div className="bg-grid">
             {Object.keys(PHOTOS).map((k) => (
               <button key={k} className={bg === `photo:${k}` ? "on" : ""} style={{ backgroundImage: `url(${PHOTOS[k]})` }} onClick={() => call("bg:set", `photo:${k}`)} />
             ))}
           </div>
+          </>}
           <h4>Ranglar</h4>
           <div className="bg-grid">
             {GRADS.map((g) => <button key={g} className={bg === `grad:${g}` ? "on" : ""} style={{ background: `linear-gradient(135deg, ${g})` }} onClick={() => call("bg:set", `grad:${g}`)} />)}
@@ -109,14 +111,14 @@ export function Login({ s, onLogin }: { s: PublicState; onLogin: (a: Actor) => v
       )}
 
       <div className="start-center" onClick={() => setPanel(null)}>
-        <img src={emblem} alt="" />
+        <img src={logoOf(s)} alt="" />
         <h1>{s.settings.restaurantName}</h1>
         <button className="kirish" onClick={() => setOpen(true)}>Kirish</button>
       </div>
 
       <div className="start-foot">
         <div className="sup">
-          <b>Do‘stlik Kassa</b> · versiya {s.appVersion}<br />
+          <b>{appNameOf(s)}</b> · versiya {s.appVersion}<br />
           Texnik yordam: Sardor Arziqulov · +998 77 079 49 04
         </div>
         <div className="start-clock">

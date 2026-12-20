@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { call, onNotice, onState, onUpdate } from "./api";
-import emblem from "./assets/emblem.svg";
+import { logoOf, shortNameOf } from "./brand";
 import { openOrders, type Actor } from "./shared/logic";
 import type { PublicState, UpdateState } from "./shared/types";
-import { Icon, Modal, ROLE, hhmm, useClock, useToast } from "./ui";
+import { Icon, Keypad, Modal, ROLE, hhmm, useClock, useToast } from "./ui";
 import { Login } from "./screens/Login";
 import { Tables } from "./screens/Tables";
 import { OrderScreen } from "./screens/OrderScreen";
@@ -40,6 +40,7 @@ export function App() {
   const [view, setView] = useState<View>({ name: "tables" });
   const [upd, setUpd] = useState<UpdateState>({ phase: "idle" });
   const [updOpen, setUpdOpen] = useState(false);
+  const [ask, setAsk] = useState<View | null>(null);
   const toast = useToast();
   const shownFor = useRef("");
 
@@ -66,7 +67,7 @@ export function App() {
     setView({ name: "tables" });
   }, []);
 
-  if (!s) return <div className="splash"><img src={emblem} alt="" /></div>;
+  if (!s) return <div className="splash" />;
 
   const updateBadge = upd.phase === "available" || upd.phase === "downloading" || upd.phase === "ready";
 
@@ -74,12 +75,15 @@ export function App() {
     return (
       <>
         <Login s={s} onLogin={(a) => { setMe(a); setView({ name: "tables" }); toast(`Xush kelibsiz, ${a.name}!`); }} />
-        {updOpen && <UpdateDialog u={upd} onClose={() => setUpdOpen(false)} />}
+        {updOpen && <UpdateDialog u={upd} generic={s.brand === "generic"} onClose={() => setUpdOpen(false)} />}
       </>
     );
   }
 
-  const ctx: Ctx = { s, me, go: setView };
+  // Sozlamalar va Hisobotlar maxfiy kod bilan ochiladi (har safar kirganda)
+  const locked = (v: View) => (v.name === "settings" && s.settings.lock?.settings) || (v.name === "reports" && s.settings.lock?.reports);
+  const go = (v: View) => (locked(v) && view.name !== v.name ? setAsk(v) : setView(v));
+  const ctx: Ctx = { s, me, go };
   const open = openOrders(s);
   const counts = {
     zal: open.filter((o) => o.type === "zal").length,
@@ -111,8 +115,38 @@ export function App() {
         {view.name === "settings" && <Settings ctx={ctx} upd={upd} onUpdate={() => setUpdOpen(true)} />}
       </main>
       <StatusBar s={s} />
-      {updOpen && <UpdateDialog u={upd} onClose={() => setUpdOpen(false)} />}
+      {updOpen && <UpdateDialog u={upd} generic={s.brand === "generic"} onClose={() => setUpdOpen(false)} />}
+      {ask && <CodeDialog onClose={() => setAsk(null)} onOk={() => { setView(ask); setAsk(null); }} />}
     </div>
+  );
+}
+
+/** Maxfiy kodni so‘rash oynasi */
+function CodeDialog({ onOk, onClose }: { onOk: () => void; onClose: () => void }) {
+  const [code, setCode] = useState("");
+  const [err, setErr] = useState(false);
+  const press = (k: string) => {
+    if (k === "C") return setCode("");
+    if (k === "⌫") return setCode(code.slice(0, -1));
+    const next = (code + k).slice(0, 4);
+    setCode(next);
+    setErr(false);
+    if (next.length === 4) {
+      call<boolean>("lock:check", next).then((ok) => {
+        if (ok) onOk();
+        else { setErr(true); setTimeout(() => setCode(""), 350); }
+      });
+    }
+  };
+  return (
+    <Modal title="Maxfiy kod" onClose={onClose}>
+      <div className="code-dialog">
+        <p className="muted">Bu bo‘lim kod bilan ochiladi</p>
+        <div className={`pin-dots ${err ? "shake" : ""}`}>{Array.from({ length: 4 }, (_, i) => <i key={i} className={i < code.length ? "on" : ""} />)}</div>
+        {err && <p className="red small">Kod noto‘g‘ri</p>}
+        <Keypad onKey={press} />
+      </div>
+    </Modal>
   );
 }
 
@@ -155,9 +189,9 @@ function TopBar({ ctx, tab, counts, onLock, updateBadge, upd, onUpdate }: {
   return (
     <header className="topbar">
       <div className="brand" onClick={() => go({ name: "tables" })}>
-        <img src={emblem} alt="" />
+        <img src={logoOf(s)} alt="" />
         <div>
-          <b>Do‘stlik</b>
+          <b>{shortNameOf(s)}</b>
           <span>{ROLE[me.role]}</span>
         </div>
       </div>
@@ -225,7 +259,7 @@ function TopBar({ ctx, tab, counts, onLock, updateBadge, upd, onUpdate }: {
       {help && (
         <Modal title="Texnik yordam" onClose={() => setHelp(false)} width={440}>
           <div className="upd">
-            <div className="upd-logo"><img src={emblem} alt="" /></div>
+            <div className="upd-logo"><img src={logoOf(s)} alt="" /></div>
             <h2>Sardor Arziqulov</h2>
             <p className="muted">Dastur muallifi. Muammo yoki taklif bo‘lsa yozing:</p>
             <div className="rrow" style={{ width: "100%" }}><span>Telefon</span><b>+998 77 079 49 04</b></div>

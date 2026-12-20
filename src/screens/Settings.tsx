@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { call, onCloud, type CloudStatus } from "../api";
 import type { Ctx } from "../App";
-import emblem from "../assets/emblem.svg";
+import { appNameOf, logoOf } from "../brand";
 import credits from "../../public/menu/manbalar.json";
 import { DEFAULT_RECEIPT, menu, num, uid } from "../shared/logic";
 import { kitchenHtml, qrSvg, receiptHtml, sampleOrder } from "../shared/receipt";
@@ -25,7 +25,7 @@ export function Settings({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; o
   return (
     <div className="settings">
       <aside className="side">
-        {TABS.map((t) => (
+        {TABS.filter((t) => t.id !== "owner" || ctx.s.brand !== "generic").map((t) => (
           <button key={t.id} className={`side-btn ${tab === t.id ? "on" : ""}`} onClick={() => setTab(t.id)}>
             <Icon name={t.icon} size={19} /> {t.label}
           </button>
@@ -54,16 +54,32 @@ function useSave() {
 function General({ ctx }: { ctx: Ctx }) {
   const st = ctx.s.settings;
   const save = useSave();
-  const [f, setF] = useState({ osk: st.osk !== false, serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync });
+  const generic = ctx.s.brand === "generic";
+  const [f, setF] = useState({ restaurantName: st.restaurantName, osk: st.osk !== false, serviceRate: st.serviceRate, serviceOnTakeaway: st.serviceOnTakeaway, apiUrl: st.apiUrl, siteSync: st.siteSync, lock: st.lock });
+  const [cc, setCc] = useState({ old: "", code: "" });
+  const toast = useToast();
+  const changeCode = () => call("lock:setCode", cc.old, cc.code).then(() => { toast("Kod o‘zgartirildi"); setCc({ old: "", code: "" }); }).catch((e) => toast(e.message, "err"));
   return (
     <div className="card form">
       <h2>Umumiy sozlamalar</h2>
       <div className="grid2">
+        <label className="full"><span className="lbl">Restoran nomi (dastur tepasida va chekda)</span><input className="input" value={f.restaurantName} onChange={(e) => setF({ ...f, restaurantName: e.target.value })} /></label>
         <label><span className="lbl">Xizmat haqi, %</span><input className="input" type="number" min={0} max={50} value={f.serviceRate} onChange={(e) => setF({ ...f, serviceRate: Number(e.target.value) })} /></label>
         <label className="check-row"><input type="checkbox" checked={f.serviceOnTakeaway} onChange={(e) => setF({ ...f, serviceOnTakeaway: e.target.checked })} /> Olib ketish va yetkazishda ham xizmat haqi olinsin</label>
         <label className="check-row full"><input type="checkbox" checked={f.osk} onChange={(e) => setF({ ...f, osk: e.target.checked })} /> Ekran klaviaturasi (sensorli ekranda matn yozish uchun)</label>
-        <label className="check-row full"><input type="checkbox" checked={f.siteSync} onChange={(e) => setF({ ...f, siteSync: e.target.checked })} /> Menyuni saytdan ham olish (odatda o‘chiq — menyu faqat kassada)</label>
-        <label className="full"><span className="lbl">Sayt manzili</span><input className="input" value={f.apiUrl} onChange={(e) => setF({ ...f, apiUrl: e.target.value })} /></label>
+        {!generic && <label className="check-row full"><input type="checkbox" checked={f.siteSync} onChange={(e) => setF({ ...f, siteSync: e.target.checked })} /> Menyuni saytdan ham olish (odatda o‘chiq — menyu faqat kassada)</label>}
+        {!generic && <label className="full"><span className="lbl">Sayt manzili</span><input className="input" value={f.apiUrl} onChange={(e) => setF({ ...f, apiUrl: e.target.value })} /></label>}
+      </div>
+      <h3>Maxfiy kod</h3>
+      <p className="muted small">Belgilangan bo‘limlar faqat kod bilan ochiladi — har safar kirganda so‘raladi.</p>
+      <div className="toggles">
+        <label className={`tgl ${f.lock.settings ? "on" : ""}`}><input type="checkbox" checked={f.lock.settings} onChange={(e) => setF({ ...f, lock: { ...f.lock, settings: e.target.checked } })} /> Sozlamalar (menyu, narxlar)</label>
+        <label className={`tgl ${f.lock.reports ? "on" : ""}`}><input type="checkbox" checked={f.lock.reports} onChange={(e) => setF({ ...f, lock: { ...f.lock, reports: e.target.checked } })} /> Hisobotlar (savdo)</label>
+      </div>
+      <div className="grid2 code-change">
+        <label><span className="lbl">Hozirgi kod</span><input className="input" type="password" inputMode="numeric" maxLength={4} value={cc.old} onChange={(e) => setCc({ ...cc, old: e.target.value.replace(/\D/g, "") })} /></label>
+        <label><span className="lbl">Yangi kod (4 raqam)</span><input className="input" type="password" inputMode="numeric" maxLength={4} value={cc.code} onChange={(e) => setCc({ ...cc, code: e.target.value.replace(/\D/g, "") })} /></label>
+        <div className="full"><button className="btn" disabled={cc.old.length !== 4 || cc.code.length !== 4} onClick={changeCode}>Kodni o‘zgartirish</button></div>
       </div>
       <p className="muted small">Taom va narxlar — Mahsulotlar bo‘limida, chekdagi yozuvlar — Chek bo‘limida.</p>
       <div className="form-foot"><button className="btn primary" onClick={() => save(f)}>Saqlash</button></div>
@@ -203,7 +219,7 @@ function Products({ ctx }: { ctx: Ctx }) {
             </h3>
             {list.map((p) => (
               <div key={p.id} className="prod-row">
-                <img src={p.image || emblem} alt="" className={p.image ? "" : "ph"} />
+                <img src={p.image || logoOf(ctx.s)} alt="" className={p.image ? "" : "ph"} />
                 <b>{p.name}</b>
                 <span className="grow" />
                 {s.priceOverrides[p.id] && <span className="muted small">kassa narxi</span>}
@@ -333,9 +349,9 @@ function UpdateTab({ ctx, upd, onUpdate }: { ctx: Ctx; upd: UpdateState; onUpdat
     <div className="card form">
       <h2>Yangilanish va ma'lumotlar</h2>
       <div className="ver-box">
-        <img src={emblem} alt="" />
+        <img src={logoOf(ctx.s)} alt="" />
         <div>
-          <b>Do‘stlik Kassa v{ctx.s.appVersion}</b>
+          <b>{appNameOf(ctx.s)} v{ctx.s.appVersion}</b>
           <span className="muted">{PH[upd.phase]}{upd.error ? ` — ${upd.error}` : ""}</span>
         </div>
         <span className="grow" />

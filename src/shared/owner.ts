@@ -1,5 +1,5 @@
 // Kassa ↔ egasi ilovasi o‘rtasidagi umumiy ma'lumot tuzilishi (kassa, server va ilova bir xil kodni ishlatadi)
-import { KassaError, menu, report, uid, type Report } from "./logic";
+import { checkTotals, KassaError, menu, report, uid, type Report } from "./logic";
 import type { Category, Data, Order } from "./types";
 
 /** Mahalliy sana kaliti: "2026-12-01" */
@@ -84,7 +84,8 @@ export function dayDoc(d: Pick<Data, "orders" | "cash" | "debts">, key: string):
 
 export function liveDoc(d: Pick<Data, "orders" | "settings">, version: string): LiveDoc {
   const open = d.orders.filter((o) => o.status === "open");
-  const sum = (o: Order) => o.checks.filter((c) => !c.paid).reduce((s, c) => s + c.lines.reduce((a, l) => a + l.qty * l.price, 0), 0);
+  // kassadagidek: xizmat haqi va chegirma bilan
+  const sum = (o: Order) => o.checks.filter((c) => !c.paid).reduce((s, c) => s + checkTotals(o, c).total, 0);
   const where = (o: Order) => o.type === "zal" ? `${d.settings.halls.find((h) => h.id === o.hallId)?.name ?? ""} · ${o.table}` : o.type === "olib" ? "Olib ketish" : "Yetkazish";
   return {
     updatedAt: new Date().toISOString(),

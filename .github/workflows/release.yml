@@ -22,6 +22,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Boshqa restoran uchun brend (Do‘stlik reposidan boshqa joyda)
+        if: github.repository != 'arziqulovs96/shoxrux-aka-restorani'
+        run: node scripts/brand.mjs generic ${{ github.repository }}
       - run: npm run build
       - name: Exe yig‘ish va relizga joylash
         env:

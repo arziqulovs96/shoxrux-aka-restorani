@@ -141,6 +141,8 @@ export interface Settings {
   siteSync: boolean;
   /** Ekran klaviaturasi (sensorli kassa uchun) */
   osk?: boolean;
+  /** Maxfiy kod: qaysi bo‘limlar kod bilan ochiladi (kod ekranga yuborilmaydi) */
+  lock: { code: string; settings: boolean; reports: boolean };
   /** Chek ko‘rinishi (Sozlamalar → Chek) */
   receipt: ReceiptCfg;
 }
@@ -201,6 +203,8 @@ export interface Data {
 export interface PublicState extends Omit<Data, "staff"> {
   staff: Omit<Staff, "pin">[];
   appVersion: string;
+  /** "dostlik" — Do‘stlik oshxonasi; "generic" — boshqa restoranlar uchun */
+  brand: "dostlik" | "generic";
 }
 
 export interface UpdateState {

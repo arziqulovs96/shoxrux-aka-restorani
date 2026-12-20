@@ -27,13 +27,30 @@ app.on("second-instance", () => {
   if (win) { if (win.isMinimized()) win.restore(); win.focus(); }
 });
 
+/** Qaysi restoran uchun yig‘ilgan: package.json "brand" (alohida exe) yoki KASSA_BRAND (sinov) */
+const BRAND: "dostlik" | "generic" = (() => {
+  if (process.env.KASSA_BRAND === "generic" || process.env.KASSA_BRAND === "dostlik") return process.env.KASSA_BRAND;
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(app.getAppPath(), "package.json"), "utf8")) as { brand?: string };
+    return pkg.brand === "generic" ? "generic" : "dostlik";
+  } catch {
+    return "dostlik";
+  }
+})();
 const imagesDir = () => path.join(app.getPath("userData"), "rasmlar");
 
 function publicState(): PublicState {
   const d = store.get();
   // Ekranga faqat kerakli qism: ochiq/oxirgi 24 soat buyurtmalari, oxirgi 2 kun kassa yozuvlari
   const since = new Date(Date.now() - 2 * 86400_000).toISOString();
-  return { ...d, cash: d.cash.filter((c) => c.at >= since), staff: d.staff.map(({ pin: _pin, ...s }) => s), appVersion: app.getVersion() };
+  return {
+    ...d,
+    settings: { ...d.settings, lock: { ...d.settings.lock, code: "" } }, // kod ekranga yuborilmaydi
+    cash: d.cash.filter((c) => c.at >= since),
+    staff: d.staff.map(({ pin: _pin, ...s }) => s),
+    appVersion: app.getVersion(),
+    brand: BRAND,
+  };
 }
 
 /** Har bir amal necha ms olgani (Tizim holati uchun) */
@@ -272,10 +289,22 @@ function registerIpc() {
   handle("settings:save", (s: Partial<Settings>) => {
     need(["admin"]);
     mutate((d) => {
-      d.settings = { ...d.settings, ...s };
+      const lock = s.lock ? { ...d.settings.lock, settings: !!s.lock.settings, reports: !!s.lock.reports } : d.settings.lock;
+      d.settings = { ...d.settings, ...s, lock };
       if (s.apiUrl !== undefined) d.settings.apiUrl = s.apiUrl.trim() || L.DEFAULT_SETTINGS.apiUrl;
     });
     if (s.zoom && win) win.webContents.setZoomFactor(s.zoom / 100);
+  });
+  // Maxfiy kod (7875): tekshirish va o‘zgartirish
+  handle("lock:check", (code: string) => {
+    need();
+    return String(code) === store.get().settings.lock.code;
+  });
+  handle("lock:setCode", (oldCode: string, code: string) => {
+    need(["admin"]);
+    if (String(oldCode) !== store.get().settings.lock.code) throw new L.KassaError("Eski kod noto‘g‘ri");
+    if (!/^\d{4}$/.test(String(code))) throw new L.KassaError("Kod 4 ta raqam bo‘lsin");
+    mutate((d) => { d.settings.lock.code = String(code); });
   });
   handle("zoom:set", (z: number) => {
     need();
@@ -411,8 +440,8 @@ function createWindow() {
     show: false,
     backgroundColor: "#0f3b2e",
     autoHideMenuBar: true,
-    title: "Do'stlik Kassa",
-    icon: path.join(__dirname, "../dist/icon.png"),
+    title: BRAND === "generic" ? "Restoran Kassa" : "Do'stlik Kassa",
+    icon: path.join(__dirname, BRAND === "generic" ? "../dist/icon-generic.png" : "../dist/icon.png"),
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
@@ -445,8 +474,8 @@ app.whenReady().then(() => {
     const name = path.basename(new URL(req.url).pathname);
     return net.fetch(pathToFileURL(path.join(imagesDir(), name)).toString());
   });
-  store.load();
-  cloud.init(
+  store.load(BRAND);
+  if (BRAND !== "generic") cloud.init(
     { get: store.get, mutate, ordersBetween: store.ordersBetween, imagesDir, apiUrl: () => store.get().settings.apiUrl },
     (st) => win?.webContents.send("cloud", st),
   );

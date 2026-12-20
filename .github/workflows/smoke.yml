@@ -3,11 +3,14 @@ on: workflow_dispatch
 jobs:
   smoke:
     runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Yuklab olish va ochish
         shell: pwsh
         run: |
-          Invoke-WebRequest https://github.com/arziqulovs96/shoxrux-aka-restorani/releases/latest/download/Dostlik-Kassa.exe -OutFile k.exe
+          $name = if ("${{ github.repository }}" -eq "arziqulovs96/shoxrux-aka-restorani") { "Dostlik-Kassa.exe" } else { "Restoran-Kassa.exe" }
+          gh release download -R ${{ github.repository }} -p $name -O k.exe
           7z x k.exe -oinst -y | Out-Null
           $a = Get-ChildItem inst -Recurse -Filter "app-64.7z" | Select-Object -First 1
           7z x $a.FullName -oapp -y | Out-Null
@@ -25,5 +28,5 @@ jobs:
           if ($p.HasExited) { Write-Error "Dastur yopilib qoldi: $($p.ExitCode)"; exit 1 }
           Stop-Process $p -Force
           if (!(Test-Path d/kassa.db)) { Write-Error "kassa.db yaratilmadi"; exit 1 }
-          if (!(Test-Path d/kassa-data.json.kochirildi)) { Write-Error "JSON ko'chirilmadi"; exit 1 }
+          if ("${{ github.repository }}" -eq "arziqulovs96/shoxrux-aka-restorani" -and !(Test-Path d/kassa-data.json.kochirildi)) { Write-Error "JSON ko'chirilmadi"; exit 1 }
           "OK: SQLite ishladi, JSON ko'chirildi"

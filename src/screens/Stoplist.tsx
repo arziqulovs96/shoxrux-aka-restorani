@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { call } from "../api";
 import type { Ctx } from "../App";
-import emblem from "../assets/emblem.svg";
+import { logoOf } from "../brand";
 import { menu, num } from "../shared/logic";
 import { Icon, useToast } from "../ui";
 
@@ -32,7 +32,7 @@ export function Stoplist({ ctx }: { ctx: Ctx }) {
             <div className="stop-grid">
               {list.map((p) => (
                 <button key={p.id} className={`stop-item ${stop.has(p.id) ? "on" : ""}`} onClick={() => toggle(p.id, p.name)}>
-                  <img src={p.image || emblem} alt="" className={p.image ? "" : "ph"} />
+                  <img src={p.image || logoOf(ctx.s)} alt="" className={p.image ? "" : "ph"} />
                   <span><b>{p.name}</b><small>{num(p.price)} so‘m</small></span>
                   <i className="switch" />
                 </button>

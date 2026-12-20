@@ -47,7 +47,7 @@ export async function login(email: string, password: string) {
   id = { v: j.idToken, exp: Date.now() + Number(j.expiresIn ?? 3600) * 1000 };
   localStorage.setItem(STORE, JSON.stringify(session));
   // admin ekanini tekshirish
-  await get("/owner/live");
+  await get("/owner/me");
 }
 
 export function logout() {
@@ -78,14 +78,24 @@ async function req<T>(method: string, path: string, body?: unknown, retry = true
   if (r.status === 401 && retry) { await token(true); return req(method, path, body, false); }
   const j = await r.json().catch(() => ({}));
   if (r.status === 401) { logout(); throw new Error("Qayta kiring"); }
-  if (r.status === 403) { logout(); throw new Error("Bu akkauntda admin huquqi yo‘q"); }
+  if (r.status === 403) {
+    const msg = errText(j.error) ?? "Ruxsat yo‘q";
+    if (/admin huquqi/i.test(msg)) logout();
+    throw new Error(msg);
+  }
   if (r.status === 404) throw new Error("Saytda kassa API hali o‘rnatilmagan");
   if (!r.ok) throw new Error(errText(j.error) ?? `Xato ${r.status}`);
   return j as T;
 }
 const get = <T,>(p: string) => req<T>("GET", p);
 
+export interface Me { email: string; role: string; sales: boolean; menu: boolean; manage: boolean }
+export interface AccessUser { uid: string; email: string; name: string; role: string; active: boolean; sales: boolean; menu: boolean; fixed: boolean }
+
 export const api = {
+  me: () => get<Me>("/owner/me"),
+  access: () => get<{ users: AccessUser[] }>("/owner/access").then((r) => r.users),
+  setAccess: (uid: string, patch: { sales?: boolean; menu?: boolean }) => req<{ users: AccessUser[] }>("POST", "/owner/access", { uid, ...patch }).then((r) => r.users),
   days: (from: string, to: string) => get<{ days: DayDoc[] }>(`/owner/days?from=${from}&to=${to}`).then((r) => r.days),
   live: () => get<{ live: LiveDoc | null }>("/owner/live").then((r) => r.live),
   menu: () => get<{ menu: MenuDoc | null }>("/owner/menu").then((r) => r.menu),
